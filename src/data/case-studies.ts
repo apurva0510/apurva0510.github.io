@@ -513,10 +513,10 @@ export const caseStudies: Record<string, CaseStudy> = {
     projectDate: "2026-08-05",
     published: "2026-10-29",
     "headline": "What happens after you hit Apply to SpartaHack?",
-    "subtitle": "School-domain edge cases, a 1.38 GB read spike, preview deploys that needed guardrails, and the state machine behind a multi-event hackathon.",
+    "subtitle": "From 3,543 verified school domains to durable broadcast queues and QR check-in, here is how a hackathon application moves from saved draft to the door.",
     "opening": [
       "One early rule in our signup form looked obvious: ask for a school email and verify that it ends in `.edu`. That works right up until a real student from Toronto, Waterloo, or an international high school tries to register. Replacing that check with **3,543** verified school domains from Hipo and MLH (plus explicit exceptions) got me thinking about how many hidden assumptions sat between a student and event day.",
-      "As Co-Director across Tech, Marketing, and Logistics, I led product direction and engineered the [SpartaHack platform](https://spartahack.com) on Next.js 16 and Convex with AI-assisted implementation. The goal was one system that connects the pixel-art public site and its hidden achievements to applications, check-in, judging, Discord helpdesk, and organizer operations."
+      "As Co-Director across Tech, Marketing, and Logistics, I led product direction and engineered the [SpartaHack platform](https://spartahack.com) on Next.js 16 and Convex with AI-assisted implementation. The core challenge was tracing one participant's journey end to end while keeping the backend reliable when applications, announcements, and event-day check-in all hit at once."
     ],
     stats: [
       { label: "Verified school domains", value: "3,543" },
@@ -541,7 +541,7 @@ export const caseStudies: Record<string, CaseStudy> = {
         ]
       },
       {
-        "title": "One account, multiple events, and a preview deploy trap",
+        "title": "One account across multiple events",
         "blocks": [
           "Running Hacktoberfest x SpartaHack and Spartalytics alongside the flagship forced a clean split between **account-global records** and **event-scoped records**. Your login, 12-core achievement collection, and SpartaCoin wallet follow you across events, while applications, teams, check-in, and department-scoped staff access (`Operations`, `Tech`, `Logistics`, `Marketing`, `Finance`) stay isolated per event.",
           {
@@ -550,29 +550,26 @@ export const caseStudies: Record<string, CaseStudy> = {
             columns: ["Scope", "Owned records", "Guardrail"],
             rows: [
               ["Account-global", "Auth, achievements, SpartaCoin wallet, opt-outs", "Organizers never earn attendee discovery coins"],
-              ["Event-scoped", "Applications, RSVP deadlines, teams, check-in", "Department leads invite only their own team"],
-              ["CI / Preview", "Branch Convex backend paired to Vercel preview", "CI rejects any preview key without `preview:`"]
+              ["Event-scoped", "Applications, RSVP deadlines, teams, check-in", "Department leads invite only their own team"]
             ]
-          },
-          "That CI rule came out of a nasty surprise during multi-event testing. Convex's `--preview-name` flag silently pushed branch functions straight onto our shared `dev/spartahack` backend because CI had been handed a development deploy key instead of a preview key. Now CI fails immediately unless the secret begins with `preview:`, isolating each branch preview to its own backend and keeping production keys completely out of frontend bundles."
-        ]
-      },
-      {
-        "title": "The 1.38 GB read spike and the queue at the door",
-        "blocks": [
-          "A November database snapshot showed **1.38 GB** of I/O, **95%** of it reads. Tracing it back exposed repeated whole-table scans inside an agent-assisted contact cleanup script. That established a strict rule for batch tools: match records once, then run targeted, indexed rechecks.",
-          "Broadcast announcements go through durable **Resend** and **React Email** jobs rather than firing a thousand requests inside one HTTP call. A contact-sync queue deduplicates batches, retries transient failures, recovers stuck jobs, and guards local unsubscribes so a resync never silently re-subscribes someone who opted out. On Discord, our EventDesk bot skips LLM guesswork entirely and answers mentor requests and `12` STEM/Wells room lookups from deterministic published schedule data.",
-          "Event-day tools follow the rhythm of a physical line. Check-in keeps the volunteer's camera live and suppresses duplicate reads of the same QR code so a line keeps moving. SpartaCoin rewards work the opposite way: scanning selects the attendee, and staff must explicitly confirm the amount and reason against an atomic ledger capped at 60 claims per minute so double clicks or post-disqualification edits cannot mint extra coins.",
-          {
-            kind: "callout",
-            text: "Even the pixel-art easter eggs share these guards: locked achievement clues live server-side so guests cannot read spoilers out of the client bundle, while public exploration still ties straight into the real account wallet."
           }
         ]
       },
       {
-        "title": "Building for the organizers who inherit it",
+        "title": "Queues at the door and in the inbox",
         "blocks": [
-          "With **747** passing tests, pinned GitHub Actions commit hashes, and live public and organizer workspaces already proven during Hacktoberfest, the technical foundation is ready ahead of SpartaHack 12's event-day rehearsal.",
+          "Event-day tools follow the rhythm of a physical line. Check-in keeps the volunteer's camera live and suppresses duplicate reads of the same QR code so a line keeps moving. Awarding SpartaCoins works the opposite way: scanning selects the attendee, and staff must explicitly confirm the amount and reason.",
+          "Announcements have a different kind of queue. Blasting over a thousand recipients inside one request hits provider limits, so contact sync and **Resend** + **React Email** broadcasts run through durable Convex jobs that deduplicate batches, retry transient failures up to five times, recover stuck work, and preserve local opt-outs so a resync never re-subscribes someone.",
+          {
+            kind: "callout",
+            text: "An organizer publishes an announcement once, and the durable queue handles retries, rate limits, and unsubscribe state across requests without stalling the app."
+          }
+        ]
+      },
+      {
+        "title": "Built for the organizers who inherit it",
+        "blocks": [
+          "With **747** passing tests and live public and organizer workspaces already proven during Hacktoberfest, the technical foundation is ready ahead of SpartaHack 12's event-day rehearsal.",
           "Just as important for a student-run event, the repository treats architecture, authorization, and incident runbooks as part of the build so next year's directors can trace every state transition when something breaks on event weekend."
         ]
       }

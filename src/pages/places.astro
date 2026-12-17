@@ -1,0 +1,1177 @@
+---
+import { geoContains, geoGraticule10, geoNaturalEarth1, geoPath } from "d3-geo";
+import { feature } from "topojson-client";
+import type { Feature, FeatureCollection, Geometry } from "geojson";
+import worldAtlas from "world-atlas/countries-110m.json";
+import BaseLayout from "../layouts/BaseLayout.astro";
+import { profile } from "../data/portfolio";
+import { continents, places, totalStopCount, type Continent, type Place } from "../data/places";
+
+const MAP_WIDTH = 960;
+const MAP_HEIGHT = 480;
+
+type AtlasTopology = Parameters<typeof feature>[0] & {
+  objects: {
+    countries: Parameters<typeof feature>[1];
+  };
+};
+
+const topology = worldAtlas as unknown as AtlasTopology;
+const countriesGeo = feature(topology, topology.objects.countries) as unknown as FeatureCollection<Geometry>;
+const landFeatures = countriesGeo.features.filter((country: Feature<Geometry>) => String(country.id) !== "010");
+
+const landCollection: FeatureCollection<Geometry> = {
+  type: "FeatureCollection",
+  features: landFeatures
+};
+
+const projection = geoNaturalEarth1().fitExtent(
+  [
+    [16, 16],
+    [MAP_WIDTH - 16, MAP_HEIGHT - 16]
+  ],
+  landCollection
+);
+
+const pathGenerator = geoPath(projection);
+const spherePath = pathGenerator({ type: "Sphere" }) ?? "";
+const graticulePath = pathGenerator(geoGraticule10()) ?? "";
+
+const countryShapes = landFeatures.map((country) => {
+  const visited = places.some((place) => geoContains(country, [place.lon, place.lat]));
+  return {
+    id: String(country.id ?? ""),
+    d: pathGenerator(country) ?? "",
+    visited
+  };
+});
+
+type ProjectedPlace = Place & {
+  x: number;
+  y: number;
+};
+
+const projectedPlaces: ProjectedPlace[] = places
+  .map((place) => {
+    const coords = projection([place.lon, place.lat]);
+    if (!coords) return null;
+    return {
+      ...place,
+      x: Number(coords[0].toFixed(2)),
+      y: Number(coords[1].toFixed(2))
+    };
+  })
+  .filter((place): place is ProjectedPlace => place !== null);
+
+const computeContinentBox = (continent: Continent): [number, number, number, number] => {
+  const items = projectedPlaces.filter((place) => place.continent === continent);
+  const xs = items.map((p) => p.x);
+  const ys = items.map((p) => p.y);
+  const minX = Math.min(...xs);
+  const maxX = Math.max(...xs);
+  const minY = Math.min(...ys);
+  const maxY = Math.max(...ys);
+
+  const padX = 56;
+  const padY = 36;
+  const rawW = maxX - minX + padX * 2;
+  const rawH = maxY - minY + padY * 2;
+  const w = Math.min(MAP_WIDTH, Math.max(220, rawW, rawH * 2));
+  const h = w / 2;
+  const cx = (minX + maxX) / 2;
+  const cy = (minY + maxY) / 2;
+  const x = Math.max(0, Math.min(MAP_WIDTH - w, cx - w / 2));
+  const y = Math.max(0, Math.min(MAP_HEIGHT - h, cy - h / 2));
+
+  return [Number(x.toFixed(1)), Number(y.toFixed(1)), Number(w.toFixed(1)), Number(h.toFixed(1))];
+};
+
+const continentBounds: Record<"All" | Continent, [number, number, number, number]> = {
+  All: [0, 0, MAP_WIDTH, MAP_HEIGHT],
+  Asia: computeContinentBox("Asia"),
+  Europe: computeContinentBox("Europe"),
+  "North America": computeContinentBox("North America"),
+  Australia: computeContinentBox("Australia"),
+  Africa: computeContinentBox("Africa")
+};
+
+const continentCounts = Object.fromEntries(
+  continents.map((continent) => [
+    continent,
+    projectedPlaces.filter((place) => place.continent === continent).length
+  ])
+) as Record<Continent, number>;
+
+const countryCount = new Set(places.map((place) => place.country)).size;
+
+const groupedPlaces = continents.map((continent) => {
+  const inContinent = projectedPlaces.filter((place) => place.continent === continent);
+  const countries = Array.from(new Set(inContinent.map((place) => place.country)));
+  return {
+    continent,
+    count: inContinent.length,
+    countries: countries.map((country) => ({
+      country,
+      items: inContinent.filter((place) => place.country === country)
+    }))
+  };
+});
+
+const formatCoords = (lat: number, lon: number) => {
+  const latLabel = `${Math.abs(lat).toFixed(2)}°${lat >= 0 ? "N" : "S"}`;
+  const lonLabel = `${Math.abs(lon).toFixed(2)}°${lon >= 0 ? "E" : "W"}`;
+  return `${latLabel}, ${lonLabel}`;
+};
+
+const defaultPlace = projectedPlaces.find((place) => place.name === "Singapore") ?? projectedPlaces[0];
+---
+
+<BaseLayout
+  title={`Places | ${profile.name}`}
+  description={`An interactive map of ${totalStopCount} places visited across ${continents.length} continents.`}
+>
+  <main class="places-page">
+    <header class="places-header">
+      <p class="eyebrow">Footprint</p>
+      <h1>Places I’ve been</h1>
+      <p class="places-intro">
+        {totalStopCount} cities, regions, and landmarks grouped into {places.length} map pins across {countryCount} countries and {continents.length} continents—including the hubs where I’ve lived, studied, and interned.
+      </p>
+      <dl class="places-stats">
+        <div>
+          <dt>Places</dt>
+          <dd>{totalStopCount}</dd>
+        </div>
+        <div>
+          <dt>Map Pins</dt>
+          <dd>{places.length}</dd>
+        </div>
+        <div>
+          <dt>Countries / Regions</dt>
+          <dd>{countryCount}</dd>
+        </div>
+        <div>
+          <dt>Continents</dt>
+          <dd>{continents.length}</dd>
+        </div>
+      </dl>
+    </header>
+
+    <section class="map-shell" aria-labelledby="map-section-title">
+      <h2 id="map-section-title" class="sr-only">Interactive travel map</h2>
+
+      <div class="map-toolbar">
+        <div class="filter-bar" role="group" aria-label="Filter by continent">
+          <button class="filter-chip" type="button" data-filter="All" aria-pressed="true">
+            All <span>{places.length}</span>
+          </button>
+          {continents.map((continent) => (
+            <button class="filter-chip" type="button" data-filter={continent} aria-pressed="false">
+              {continent} <span>{continentCounts[continent]}</span>
+            </button>
+          ))}
+        </div>
+
+        <div class="zoom-controls" role="group" aria-label="Map zoom controls">
+          <button class="zoom-btn" type="button" data-zoom="in" aria-label="Zoom in">+</button>
+          <button class="zoom-btn" type="button" data-zoom="out" aria-label="Zoom out">−</button>
+          <button class="zoom-btn zoom-reset" type="button" data-zoom="reset">Reset</button>
+        </div>
+      </div>
+
+      <div class="map-stage" data-map-stage data-bounds={JSON.stringify(continentBounds)}>
+        <svg
+          class="world-map"
+          data-map-svg
+          viewBox={`0 0 ${MAP_WIDTH} ${MAP_HEIGHT}`}
+          role="img"
+          aria-label={`World map highlighting ${places.length} places across Asia, Europe, North America, Australia, and Africa.`}
+        >
+          <defs>
+            <radialGradient id="hub-glow" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#2997ff" stop-opacity="0.45" />
+              <stop offset="100%" stop-color="#2997ff" stop-opacity="0" />
+            </radialGradient>
+          </defs>
+
+          <path class="map-sphere" d={spherePath} />
+          <path class="map-graticule" d={graticulePath} />
+
+          <g class="map-countries">
+            {countryShapes.map((country) => (
+              <path
+                class:list={["country", { "is-visited": country.visited }]}
+                d={country.d}
+                data-country-id={country.id}
+              />
+            ))}
+          </g>
+
+          <g class="map-pins" data-map-pins>
+            {projectedPlaces.map((place) => (
+              <g
+                class:list={["pin", { "is-hub": Boolean(place.hub), "is-selected": place.id === defaultPlace.id }]}
+                data-pin-id={place.id}
+                data-continent={place.continent}
+                data-name={place.name}
+                data-country={place.country}
+                data-detail={place.detail}
+                data-hub={place.hub ?? ""}
+                data-coords={formatCoords(place.lat, place.lon)}
+                data-x={place.x}
+                data-y={place.y}
+                transform={`translate(${place.x}, ${place.y})`}
+              >
+                {place.hub && <circle class="pin-halo" r="11" fill="url(#hub-glow)" />}
+                <circle class="pin-hit" r="9" />
+                <circle class="pin-ring" r={place.hub ? 5.2 : 3.6} />
+                <circle class="pin-dot" r={place.hub ? 3 : 2.3} />
+              </g>
+            ))}
+          </g>
+        </svg>
+
+        <div class="map-tooltip" data-map-tooltip hidden>
+          <strong data-tooltip-name></strong>
+          <span data-tooltip-meta></span>
+        </div>
+
+        <div class="map-legend" aria-hidden="true">
+          <span><i class="legend-dot is-hub"></i> Hub</span>
+          <span><i class="legend-dot"></i> Visited</span>
+          <span class="legend-hint">Drag to pan · Scroll or click a continent to zoom</span>
+        </div>
+      </div>
+
+      <div class="map-readout" data-map-readout aria-live="polite">
+        <div class="readout-main">
+          <span class="readout-badge" data-readout-badge>{defaultPlace.hub ? "Hub" : defaultPlace.continent}</span>
+          <strong data-readout-name>{defaultPlace.name}</strong>
+          <span class="readout-detail" data-readout-detail>
+            {defaultPlace.detail !== defaultPlace.name
+              ? `${defaultPlace.detail}, ${defaultPlace.country}`
+              : defaultPlace.country}
+            {defaultPlace.hub ? ` · ${defaultPlace.hub}` : ""}
+          </span>
+        </div>
+        <div class="readout-meta">
+          <code data-readout-coords>{formatCoords(defaultPlace.lat, defaultPlace.lon)}</code>
+          <button class="center-pin-btn" type="button" data-center-selected>Focus on map</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="directory-section" aria-labelledby="directory-title">
+      <div class="directory-header">
+        <h2 id="directory-title">Directory</h2>
+        <p class="directory-count" data-directory-count>Showing {places.length} pins</p>
+      </div>
+
+      <div class="continent-groups">
+        {groupedPlaces.map((group) => (
+          <div class="continent-group" data-continent-group={group.continent}>
+            <div class="continent-heading">
+              <h3>{group.continent}</h3>
+              <span>{group.count}</span>
+            </div>
+            <div class="country-grid">
+              {group.countries.map(({ country, items }) => (
+                <div class="country-block" data-country-block>
+                  <h4>{country}</h4>
+                  <ul class="place-chip-list">
+                    {items.map((place) => (
+                      <li>
+                        <button
+                          type="button"
+                          class:list={["place-chip", { "is-hub": Boolean(place.hub), "is-selected": place.id === defaultPlace.id }]}
+                          data-place-btn={place.id}
+                          data-continent={place.continent}
+                          aria-pressed={place.id === defaultPlace.id ? "true" : "false"}
+                        >
+                          <span>{place.name}</span>
+                          {place.stops && place.stops.length > 1 && (
+                            <span class="chip-stop-count">{place.stops.length}</span>
+                          )}
+                          {place.hub && <span class="chip-hub-dot" aria-label="Hub">•</span>}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+    </section>
+
+    <footer class="places-footer">
+      <a href="/">← Back to the portfolio</a>
+      <span>Built as a static SVG projection with zero external map APIs.</span>
+    </footer>
+  </main>
+
+  <script>
+    type ViewBox = [number, number, number, number];
+
+    const MAP_WIDTH = 960;
+    const MAP_HEIGHT = 480;
+    const stage = document.querySelector("[data-map-stage]");
+    const svg = document.querySelector("[data-map-svg]");
+    const tooltip = document.querySelector("[data-map-tooltip]");
+    const tooltipName = document.querySelector("[data-tooltip-name]");
+    const tooltipMeta = document.querySelector("[data-tooltip-meta]");
+    const filterButtons = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-filter]"));
+    const zoomButtons = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-zoom]"));
+    const pinElements = Array.from(document.querySelectorAll<SVGGElement>("[data-pin-id]"));
+    const placeButtons = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-place-btn]"));
+    const continentGroups = Array.from(document.querySelectorAll<HTMLElement>("[data-continent-group]"));
+    const directoryCount = document.querySelector("[data-directory-count]");
+    const centerButton = document.querySelector<HTMLButtonElement>("[data-center-selected]");
+
+    const readoutBadge = document.querySelector("[data-readout-badge]");
+    const readoutName = document.querySelector("[data-readout-name]");
+    const readoutDetail = document.querySelector("[data-readout-detail]");
+    const readoutCoords = document.querySelector("[data-readout-coords]");
+
+    const continentBounds = stage instanceof HTMLElement && stage.dataset.bounds
+      ? (JSON.parse(stage.dataset.bounds) as Record<string, ViewBox>)
+      : null;
+
+    if (continentBounds && svg instanceof SVGSVGElement && stage instanceof HTMLElement) {
+      const mapWidth = MAP_WIDTH;
+      const mapHeight = MAP_HEIGHT;
+      const prefersReducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+      let currentBox: ViewBox = [...continentBounds.All];
+      let targetBox: ViewBox = [...continentBounds.All];
+      let animFrame = 0;
+      let activeFilter = "All";
+      let selectedId = pinElements.find((pin) => pin.classList.contains("is-selected"))?.dataset.pinId ?? "";
+
+      const clampBox = ([x, y, w]: ViewBox): ViewBox => {
+        const clampedW = Math.max(85, Math.min(mapWidth, w));
+        const clampedH = (clampedW / mapWidth) * mapHeight;
+        const clampedX = Math.max(0, Math.min(mapWidth - clampedW, x));
+        const clampedY = Math.max(0, Math.min(mapHeight - clampedH, y));
+        return [clampedX, clampedY, clampedW, clampedH];
+      };
+
+      const applyViewBox = (box: ViewBox) => {
+        currentBox = box;
+        svg.setAttribute("viewBox", box.map((n) => n.toFixed(2)).join(" "));
+        const zoomScale = mapWidth / box[2];
+        const pinScale = Math.max(0.28, Math.min(1, 1 / Math.pow(zoomScale, 0.72)));
+        svg.style.setProperty("--pin-scale", pinScale.toFixed(3));
+        stage.classList.toggle("is-zoomed", zoomScale > 1.08);
+      };
+
+      const animateToBox = (nextBox: ViewBox) => {
+        targetBox = clampBox(nextBox);
+        window.cancelAnimationFrame(animFrame);
+
+        if (prefersReducedMotion()) {
+          applyViewBox(targetBox);
+          return;
+        }
+
+        const startBox: ViewBox = [...currentBox];
+        const startTime = performance.now();
+        const duration = 360;
+
+        const step = (now: number) => {
+          const progress = Math.min(1, (now - startTime) / duration);
+          const eased = 1 - Math.pow(1 - progress, 3);
+          const interpolated: ViewBox = [
+            startBox[0] + (targetBox[0] - startBox[0]) * eased,
+            startBox[1] + (targetBox[1] - startBox[1]) * eased,
+            startBox[2] + (targetBox[2] - startBox[2]) * eased,
+            startBox[3] + (targetBox[3] - startBox[3]) * eased
+          ];
+          applyViewBox(interpolated);
+          if (progress < 1) {
+            animFrame = window.requestAnimationFrame(step);
+          }
+        };
+
+        animFrame = window.requestAnimationFrame(step);
+      };
+
+      const updateReadout = (pin: SVGGElement) => {
+        const name = pin.dataset.name ?? "";
+        const country = pin.dataset.country ?? "";
+        const detail = pin.dataset.detail ?? "";
+        const continent = pin.dataset.continent ?? "";
+        const hub = pin.dataset.hub ?? "";
+        const coords = pin.dataset.coords ?? "";
+
+        if (readoutBadge) readoutBadge.textContent = hub ? "Hub" : continent;
+        if (readoutName) readoutName.textContent = name;
+        if (readoutDetail) {
+          const base = detail && detail !== name ? `${detail}, ${country}` : country;
+          readoutDetail.textContent = hub ? `${base} · ${hub}` : base;
+        }
+        if (readoutCoords) readoutCoords.textContent = coords;
+      };
+
+      const selectPlace = (id: string, focusOnMap = false) => {
+        selectedId = id;
+        const matchedPin = pinElements.find((pin) => pin.dataset.pinId === id);
+
+        pinElements.forEach((pin) => {
+          pin.classList.toggle("is-selected", pin.dataset.pinId === id);
+        });
+
+        placeButtons.forEach((btn) => {
+          const isMatch = btn.dataset.placeBtn === id;
+          btn.classList.toggle("is-selected", isMatch);
+          btn.setAttribute("aria-pressed", String(isMatch));
+        });
+
+        if (matchedPin) {
+          updateReadout(matchedPin);
+          if (focusOnMap) {
+            const px = Number(matchedPin.dataset.x ?? mapWidth / 2);
+            const py = Number(matchedPin.dataset.y ?? mapHeight / 2);
+            const zoomWidth = Math.min(currentBox[2], 220);
+            const zoomHeight = (zoomWidth / mapWidth) * mapHeight;
+            animateToBox([px - zoomWidth / 2, py - zoomHeight / 2, zoomWidth, zoomHeight]);
+          }
+        }
+      };
+
+      const setFilter = (continent: string) => {
+        activeFilter = continent;
+        filterButtons.forEach((btn) => {
+          btn.setAttribute("aria-pressed", String(btn.dataset.filter === continent));
+        });
+
+        let visibleCount = 0;
+        pinElements.forEach((pin) => {
+          const visible = continent === "All" || pin.dataset.continent === continent;
+          pin.classList.toggle("is-dimmed", !visible);
+          if (visible) visibleCount += 1;
+        });
+
+        continentGroups.forEach((group) => {
+          const show = continent === "All" || group.dataset.continentGroup === continent;
+          group.hidden = !show;
+        });
+
+        if (directoryCount) {
+          directoryCount.textContent =
+            continent === "All"
+              ? `Showing ${visibleCount} pins`
+              : `Showing ${visibleCount} pins in ${continent}`;
+        }
+
+        const nextBounds = continentBounds[continent] ?? continentBounds.All;
+        animateToBox(nextBounds);
+
+        const activePin = pinElements.find((pin) => pin.dataset.pinId === selectedId);
+        if (activePin && continent !== "All" && activePin.dataset.continent !== continent) {
+          const firstVisible = pinElements.find((pin) => pin.dataset.continent === continent);
+          if (firstVisible?.dataset.pinId) selectPlace(firstVisible.dataset.pinId, false);
+        }
+      };
+
+      const zoomBy = (factor: number) => {
+        const [, , w, h] = currentBox;
+        const nextW = w * factor;
+        const nextH = h * factor;
+        const cx = currentBox[0] + w / 2;
+        const cy = currentBox[1] + h / 2;
+        animateToBox([cx - nextW / 2, cy - nextH / 2, nextW, nextH]);
+      };
+
+      filterButtons.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          setFilter(btn.dataset.filter ?? "All");
+        });
+      });
+
+      zoomButtons.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const action = btn.dataset.zoom;
+          if (action === "in") zoomBy(0.65);
+          if (action === "out") zoomBy(1.5);
+          if (action === "reset") setFilter("All");
+        });
+      });
+
+      centerButton?.addEventListener("click", () => {
+        if (selectedId) selectPlace(selectedId, true);
+      });
+
+      const showTooltipForPin = (pin: SVGGElement) => {
+        if (!(tooltip instanceof HTMLElement)) return;
+        const px = Number(pin.dataset.x ?? 0);
+        const py = Number(pin.dataset.y ?? 0);
+        const rect = svg.getBoundingClientRect();
+        const left = ((px - currentBox[0]) / currentBox[2]) * rect.width;
+        const top = ((py - currentBox[1]) / currentBox[3]) * rect.height;
+
+        if (tooltipName) tooltipName.textContent = pin.dataset.name ?? "";
+        if (tooltipMeta) {
+          const hub = pin.dataset.hub;
+          const detail = pin.dataset.detail ?? "";
+          const name = pin.dataset.name ?? "";
+          const country = pin.dataset.country ?? "";
+          const locationText = detail && detail !== name ? `${detail}, ${country}` : country;
+          tooltipMeta.textContent = hub ? `${locationText} · ${hub}` : locationText;
+        }
+
+        tooltip.hidden = false;
+        const tipWidth = tooltip.offsetWidth || 140;
+        const clampedLeft = Math.max(tipWidth / 2 + 8, Math.min(rect.width - tipWidth / 2 - 8, left));
+        const placeBelow = top < 54;
+        tooltip.style.left = `${clampedLeft}px`;
+        tooltip.style.top = `${placeBelow ? top + 14 : top - 12}px`;
+        tooltip.dataset.placement = placeBelow ? "below" : "above";
+      };
+
+      const hideTooltip = () => {
+        if (tooltip instanceof HTMLElement) tooltip.hidden = true;
+      };
+
+      pinElements.forEach((pin) => {
+        pin.addEventListener("pointerenter", () => {
+          showTooltipForPin(pin);
+        });
+        pin.addEventListener("pointerleave", hideTooltip);
+        pin.addEventListener("click", () => {
+          const id = pin.dataset.pinId;
+          if (!id) return;
+          if (activeFilter !== "All" && pin.dataset.continent !== activeFilter) {
+            setFilter("All");
+          }
+          selectPlace(id, false);
+        });
+      });
+
+      placeButtons.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const id = btn.dataset.placeBtn;
+          if (id) selectPlace(id, true);
+        });
+      });
+
+      // Mouse drag to pan when zoomed in, plus Ctrl/Alt wheel or regular wheel when zoomed
+      let isDragging = false;
+      let dragStartX = 0;
+      let dragStartY = 0;
+      let dragOriginBox: ViewBox = [...currentBox];
+
+      svg.addEventListener("pointerdown", (event) => {
+        if (event.button !== 0 || currentBox[2] >= mapWidth - 1) return;
+        const target = event.target;
+        if (target instanceof Element && target.closest("[data-pin-id]")) return;
+        isDragging = true;
+        dragStartX = event.clientX;
+        dragStartY = event.clientY;
+        dragOriginBox = [...currentBox];
+        svg.setPointerCapture(event.pointerId);
+        stage.classList.add("is-dragging");
+        hideTooltip();
+      });
+
+      svg.addEventListener("pointermove", (event) => {
+        if (!isDragging) return;
+        const rect = svg.getBoundingClientRect();
+        const dx = ((event.clientX - dragStartX) / rect.width) * dragOriginBox[2];
+        const dy = ((event.clientY - dragStartY) / rect.height) * dragOriginBox[3];
+        applyViewBox(clampBox([dragOriginBox[0] - dx, dragOriginBox[1] - dy, dragOriginBox[2], dragOriginBox[3]]));
+      });
+
+      const endDrag = (event: PointerEvent) => {
+        if (!isDragging) return;
+        isDragging = false;
+        if (svg.hasPointerCapture(event.pointerId)) {
+          svg.releasePointerCapture(event.pointerId);
+        }
+        stage.classList.remove("is-dragging");
+      };
+
+      svg.addEventListener("pointerup", endDrag);
+      svg.addEventListener("pointercancel", endDrag);
+
+      svg.addEventListener(
+        "wheel",
+        (event) => {
+          if (!event.ctrlKey && !event.metaKey && currentBox[2] >= mapWidth - 1) return;
+          event.preventDefault();
+          const factor = event.deltaY < 0 ? 0.82 : 1.22;
+          const rect = svg.getBoundingClientRect();
+          const rx = (event.clientX - rect.left) / rect.width;
+          const ry = (event.clientY - rect.top) / rect.height;
+          const nextW = Math.max(85, Math.min(mapWidth, currentBox[2] * factor));
+          const nextH = (nextW / mapWidth) * mapHeight;
+          const anchorX = currentBox[0] + rx * currentBox[2];
+          const anchorY = currentBox[1] + ry * currentBox[3];
+          applyViewBox(clampBox([anchorX - rx * nextW, anchorY - ry * nextH, nextW, nextH]));
+          hideTooltip();
+        },
+        { passive: false }
+      );
+
+      applyViewBox(continentBounds.All);
+    }
+  </script>
+</BaseLayout>
+
+<style>
+  .places-page {
+    width: min(920px, calc(100% - 48px));
+    margin: 0 auto;
+    padding: 4.5rem 0 4rem;
+  }
+
+  .places-header {
+    margin-bottom: 2.25rem;
+  }
+
+  .places-header h1 {
+    font-size: clamp(2.3rem, 5vw, 3.4rem);
+    letter-spacing: -0.045em;
+    line-height: 1.06;
+    margin-bottom: 0.9rem;
+  }
+
+  .places-intro {
+    max-width: 62ch;
+    color: #c5c5cb;
+    font-size: 1.02rem;
+    line-height: 1.65;
+    margin-bottom: 1.5rem;
+  }
+
+  .places-stats {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.75rem;
+    margin: 0;
+    padding: 1rem 0;
+    border-top: 1px solid var(--border-subtle);
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  .places-stats dt {
+    color: var(--text-tertiary);
+    font-family: var(--font-mono);
+    font-size: 0.64rem;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    margin-bottom: 0.25rem;
+  }
+
+  .places-stats dd {
+    margin: 0;
+    color: var(--text-primary);
+    font-size: 1.35rem;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+  }
+
+  .map-shell {
+    border: 1px solid var(--border-subtle);
+    border-radius: 1rem;
+    background: var(--bg-surface);
+    overflow: hidden;
+    margin-bottom: 3rem;
+  }
+
+  .map-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.9rem 1rem;
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  .filter-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+  }
+
+  .filter-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-height: 30px;
+    padding: 0.3rem 0.7rem;
+    border: 1px solid var(--border-subtle);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: 0.76rem;
+    cursor: pointer;
+    transition: border-color 180ms ease-out, color 180ms ease-out, background 180ms ease-out;
+  }
+
+  .filter-chip span {
+    color: var(--text-tertiary);
+    font-family: var(--font-mono);
+    font-size: 0.66rem;
+  }
+
+  .filter-chip:hover {
+    border-color: var(--border-hover);
+    color: var(--text-primary);
+  }
+
+  .filter-chip[aria-pressed="true"] {
+    border-color: var(--accent-primary);
+    background: var(--accent-muted);
+    color: var(--text-primary);
+  }
+
+  .filter-chip[aria-pressed="true"] span {
+    color: var(--accent-primary);
+  }
+
+  .zoom-controls {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+  }
+
+  .zoom-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 30px;
+    min-height: 30px;
+    padding: 0 0.55rem;
+    border: 1px solid var(--border-subtle);
+    border-radius: 0.5rem;
+    background: var(--bg-base);
+    color: var(--text-secondary);
+    font-family: var(--font-mono);
+    font-size: 0.74rem;
+    cursor: pointer;
+    transition: border-color 180ms ease-out, color 180ms ease-out, background 180ms ease-out;
+  }
+
+  .zoom-btn:hover {
+    border-color: var(--border-hover);
+    color: var(--text-primary);
+    background: var(--bg-surface-hover);
+  }
+
+  .zoom-reset {
+    font-family: var(--font-sans);
+    font-size: 0.72rem;
+  }
+
+  .filter-chip:focus-visible,
+  .zoom-btn:focus-visible,
+  .center-pin-btn:focus-visible,
+  .place-chip:focus-visible,
+  .places-footer a:focus-visible {
+    outline: 2px solid var(--accent-primary);
+    outline-offset: 2px;
+  }
+
+  .map-stage {
+    position: relative;
+    background: radial-gradient(circle at 50% 45%, #191a1e 0%, #121214 100%);
+  }
+
+  .map-stage.is-zoomed .world-map {
+    cursor: grab;
+  }
+
+  .map-stage.is-dragging .world-map {
+    cursor: grabbing;
+  }
+
+  .world-map {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 2 / 1;
+    --pin-scale: 1;
+    touch-action: pan-y;
+    user-select: none;
+  }
+
+  .map-sphere {
+    fill: rgba(255, 255, 255, 0.012);
+    stroke: rgba(255, 255, 255, 0.07);
+    stroke-width: 0.75;
+    vector-effect: non-scaling-stroke;
+  }
+
+  .map-graticule {
+    fill: none;
+    stroke: rgba(255, 255, 255, 0.035);
+    stroke-width: 0.6;
+    vector-effect: non-scaling-stroke;
+  }
+
+  .country {
+    fill: #1f1f23;
+    stroke: rgba(255, 255, 255, 0.08);
+    stroke-width: 0.55;
+    vector-effect: non-scaling-stroke;
+    transition: fill 200ms ease-out;
+  }
+
+  .country.is-visited {
+    fill: #292b32;
+    stroke: rgba(255, 255, 255, 0.16);
+  }
+
+  .pin {
+    cursor: pointer;
+    transition: opacity 200ms ease-out;
+  }
+
+  .pin.is-dimmed {
+    opacity: 0.16;
+    pointer-events: none;
+  }
+
+  .pin-hit {
+    fill: transparent;
+    transform: scale(var(--pin-scale));
+  }
+
+  .pin-halo {
+    transform: scale(var(--pin-scale));
+    pointer-events: none;
+  }
+
+  .pin-ring {
+    fill: rgba(41, 151, 255, 0.18);
+    stroke: rgba(41, 151, 255, 0.65);
+    stroke-width: 0.9;
+    vector-effect: non-scaling-stroke;
+    transform: scale(var(--pin-scale));
+    transition: fill 160ms ease-out, stroke 160ms ease-out;
+  }
+
+  .pin-dot {
+    fill: var(--accent-primary);
+    transform: scale(var(--pin-scale));
+    transition: fill 160ms ease-out;
+  }
+
+  .pin.is-hub .pin-ring {
+    fill: rgba(245, 245, 247, 0.16);
+    stroke: var(--accent-primary);
+  }
+
+  .pin.is-hub .pin-dot {
+    fill: var(--text-primary);
+  }
+
+  .pin:hover .pin-ring,
+  .pin.is-selected .pin-ring {
+    fill: rgba(41, 151, 255, 0.38);
+    stroke: var(--text-primary);
+  }
+
+  .pin.is-selected .pin-dot {
+    fill: #70bdff;
+  }
+
+  .pin.is-hub.is-selected .pin-dot {
+    fill: #ffffff;
+  }
+
+  .map-tooltip {
+    position: absolute;
+    z-index: 5;
+    display: grid;
+    gap: 0.1rem;
+    max-width: 220px;
+    padding: 0.42rem 0.62rem;
+    border: 1px solid var(--border-hover);
+    border-radius: 0.55rem;
+    background: rgba(22, 22, 23, 0.94);
+    backdrop-filter: blur(10px);
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.4);
+    pointer-events: none;
+    transform: translate(-50%, -100%);
+  }
+
+  .map-tooltip[hidden] {
+    display: none;
+  }
+
+  .map-tooltip[data-placement="below"] {
+    transform: translate(-50%, 0);
+  }
+
+  .map-tooltip strong {
+    color: var(--text-primary);
+    font-size: 0.78rem;
+    font-weight: 600;
+    line-height: 1.25;
+  }
+
+  .map-tooltip span {
+    color: var(--text-secondary);
+    font-size: 0.68rem;
+    line-height: 1.25;
+  }
+
+  .map-legend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.9rem;
+    padding: 0.55rem 1rem;
+    border-top: 1px solid var(--border-subtle);
+    color: var(--text-tertiary);
+    font-family: var(--font-mono);
+    font-size: 0.64rem;
+  }
+
+  .map-legend > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+  }
+
+  .legend-dot {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--accent-primary);
+  }
+
+  .legend-dot.is-hub {
+    background: var(--text-primary);
+    box-shadow: 0 0 0 2px rgba(41, 151, 255, 0.55);
+  }
+
+  .legend-hint {
+    margin-left: auto;
+  }
+
+  .map-readout {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem 1.25rem;
+    padding: 0.9rem 1rem;
+    border-top: 1px solid var(--border-subtle);
+    background: rgba(255, 255, 255, 0.015);
+  }
+
+  .readout-main {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.45rem 0.65rem;
+  }
+
+  .readout-badge {
+    border: 1px solid var(--border-subtle);
+    border-radius: 999px;
+    padding: 0.14rem 0.5rem;
+    color: var(--accent-primary);
+    font-family: var(--font-mono);
+    font-size: 0.64rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+
+  .readout-main strong {
+    color: var(--text-primary);
+    font-size: 0.95rem;
+    font-weight: 600;
+  }
+
+  .readout-detail {
+    color: var(--text-secondary);
+    font-size: 0.86rem;
+  }
+
+  .readout-meta {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  .readout-meta code {
+    color: var(--text-tertiary);
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+  }
+
+  .center-pin-btn {
+    min-height: 28px;
+    padding: 0.25rem 0.65rem;
+    border: 1px solid var(--border-subtle);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--accent-primary);
+    font-size: 0.74rem;
+    cursor: pointer;
+    transition: border-color 180ms ease-out, background 180ms ease-out;
+  }
+
+  .center-pin-btn:hover {
+    border-color: var(--accent-primary);
+    background: var(--accent-muted);
+  }
+
+  .directory-section {
+    margin-bottom: 3rem;
+  }
+
+  .directory-header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .directory-header h2 {
+    margin-bottom: 0;
+  }
+
+  .directory-count {
+    margin: 0;
+    color: var(--text-tertiary);
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+  }
+
+  .continent-groups {
+    display: grid;
+    gap: 2rem;
+  }
+
+  .continent-group[hidden] {
+    display: none;
+  }
+
+  .continent-heading {
+    display: flex;
+    align-items: baseline;
+    gap: 0.65rem;
+    padding-bottom: 0.6rem;
+    border-bottom: 1px solid var(--border-subtle);
+    margin-bottom: 1.1rem;
+  }
+
+  .continent-heading h3 {
+    margin: 0;
+    font-size: 1.05rem;
+  }
+
+  .continent-heading span {
+    color: var(--text-tertiary);
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+  }
+
+  .country-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 1.25rem 1.5rem;
+  }
+
+  .country-block h4 {
+    margin: 0 0 0.55rem;
+    color: var(--text-secondary);
+    font-family: var(--font-mono);
+    font-size: 0.66rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .place-chip-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .place-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    min-height: 28px;
+    padding: 0.24rem 0.6rem;
+    border: 1px solid var(--border-subtle);
+    border-radius: 0.5rem;
+    background: var(--bg-surface);
+    color: var(--text-secondary);
+    font-size: 0.78rem;
+    cursor: pointer;
+    transition: border-color 160ms ease-out, color 160ms ease-out, background 160ms ease-out;
+  }
+
+  .place-chip:hover {
+    border-color: var(--border-hover);
+    color: var(--text-primary);
+    background: var(--bg-surface-hover);
+  }
+
+  .place-chip.is-selected {
+    border-color: var(--accent-primary);
+    background: var(--accent-muted);
+    color: var(--text-primary);
+  }
+
+  .chip-hub-dot {
+    color: var(--accent-primary);
+    font-size: 0.9rem;
+    line-height: 1;
+  }
+
+  .chip-stop-count {
+    color: var(--text-tertiary);
+    font-family: var(--font-mono);
+    font-size: 0.64rem;
+  }
+
+  .places-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding-top: 2rem;
+    border-top: 1px solid var(--border-subtle);
+    font-size: 0.84rem;
+    color: var(--text-tertiary);
+  }
+
+  .places-footer a {
+    color: var(--accent-primary);
+  }
+
+  .places-footer a:hover {
+    text-decoration: underline;
+  }
+
+  @media (max-width: 720px) {
+    .places-page {
+      width: min(100% - 32px, 920px);
+      padding-top: 2.5rem;
+    }
+
+    .places-stats {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .legend-hint {
+      display: none;
+    }
+  }
+</style>

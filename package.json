@@ -12,5 +12,12 @@
     "@astrojs/check": "^0.9.10",
     "astro": "^7.3.2",
     "typescript": "^5.6.3"
+  },
+  "devDependencies": {
+    "@types/d3-geo": "^3.1.1",
+    "@types/topojson-client": "^3.1.5",
+    "d3-geo": "^3.1.2",
+    "topojson-client": "^3.1.0",
+    "world-atlas": "^2.0.2"
   }
 }
