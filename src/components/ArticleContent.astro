@@ -1,0 +1,53 @@
+---
+import ArticleInline from "./ArticleInline.astro";
+import type { ArticleBlock } from "../data/case-studies";
+
+interface Props { block: ArticleBlock }
+const { block } = Astro.props;
+---
+{typeof block === "string" ? (
+  <p><ArticleInline text={block} /></p>
+) : block.kind === "callout" ? (
+  <aside class="callout"><ArticleInline text={block.text} /></aside>
+) : block.kind === "code" ? (
+  <figure class="article-code">
+    <pre tabindex="0" aria-label={block.caption}><code>{block.code}</code></pre>
+    <figcaption>{block.caption}</figcaption>
+  </figure>
+) : block.kind === "flow" ? (
+  <figure class="article-flow">
+    <figcaption>{block.caption}</figcaption>
+    <ol>
+      {block.steps.map((step) => <li><strong><ArticleInline text={step.title} /></strong><span><ArticleInline text={step.detail} /></span></li>)}
+    </ol>
+  </figure>
+) : (
+  <table>
+    <caption>{block.caption}</caption>
+    <thead><tr>{block.columns.map((column) => <th scope="col">{column}</th>)}</tr></thead>
+    <tbody>{block.rows.map(([heading, ...cells]) => <tr><th scope="row"><ArticleInline text={heading} /></th>{cells.map((cell) => <td><ArticleInline text={cell} /></td>)}</tr>)}</tbody>
+  </table>
+)}
+
+<style>
+  p { color: #e2e2e6; margin: 0 0 1.15em; overflow-wrap: break-word; }
+  .callout { border-inline-start: 2px solid var(--accent-primary); padding: .15rem 0 .15rem 1rem; margin: 1.5rem 0; color: var(--text-primary); }
+  figure, table { margin: 1.6rem 0; font: .9rem/1.5 var(--font-sans); }
+  figcaption, caption { color: var(--article-muted); font-size: .82rem; text-align: start; }
+  pre { overflow-x: auto; background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: 6px; margin: 0 0 .6rem; padding: 1rem; font: .82rem/1.65 var(--font-mono); }
+  pre:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 3px; }
+  .article-flow ol { display: grid; grid-auto-columns: 1fr; grid-auto-flow: column; gap: 1.25rem; margin: .65rem 0 0; padding: 0; list-style: none; }
+  .article-flow li { position: relative; padding: .75rem; background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: 6px; }
+  .article-flow li + li::before { content: "→" / ""; position: absolute; inset-inline-start: -1.1rem; top: .75rem; color: var(--accent-primary); }
+  .article-flow strong, .article-flow span { display: block; }
+  .article-flow span { color: var(--article-muted); margin-top: .2rem; }
+  table { width: 100%; border-collapse: collapse; }
+  caption { padding-bottom: .75rem; }
+  th, td { text-align: start; padding: .55rem .65rem; border-bottom: 1px solid var(--border-subtle); }
+  tbody th { font-weight: 450; }
+  td { font-variant-numeric: tabular-nums; }
+  @media (max-width: 540px) {
+    .article-flow ol { grid-auto-flow: row; }
+    .article-flow li + li::before { content: "↓" / ""; inset-inline-start: .75rem; top: -1.25rem; }
+  }
+</style>

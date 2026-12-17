@@ -9,6 +9,7 @@ type Project = {
   title: string;
   image: string;
   cardImage?: string;
+  cardImageFit?: "cover" | "contain";
   imageCaption?: string;
   imageAlt?: string;
   summary: string;
@@ -244,7 +245,26 @@ export const projects: Project[] = [
     links: [{ label: "Website", href: "https://msuisa.org" }]
   },
   {
-    number: "04",
+    number: "05",
+    slug: "traffic-aware-turtlebot",
+    title: "Traffic-Aware TurtleBot",
+    image: "/images/projects/turtlebot-lane-course.webp",
+    cardImageFit: "contain",
+    imageAlt: "TurtleBot 4 inside a green-tape lane, with a miniature stop sign and a cardboard box ahead.",
+    imageCaption: "The physical test course, with two tape boundaries, a roadside stop sign, and a centered box.",
+    summary: "A TurtleBot 4 follows a taped lane, holds for a stop sign, and resumes when an obstacle clears, with recorded telemetry explaining its decisions.",
+    tags: [
+      "ROS 2",
+      "Computer Vision",
+      "Python",
+      "Robotics"
+    ],
+    problem: "Follow a narrow tape course while coordinating lane geometry, stop signs, and obstacles.",
+    approach: "Combined tape segmentation, ground projection, odometry-based boundary association, pure pursuit, and a behavior supervisor.",
+    result: "Completed final practice passes in both course directions with the same launch and settings."
+  },
+  {
+    number: "06",
     slug: "spartys-boots",
     title: "Sparty's Boots",
     image: "/images/projects/spartys-boots.webp",
@@ -255,8 +275,31 @@ export const projects: Project[] = [
     result: "Completed and submitted eight playable levels with the team, including two team-created levels. Final checks included Windows animation and a clean-checkout build; the November 2 test run reported 88 passing tests.",
     links: [{ label: "Gameplay Video", href: "https://youtu.be/gOyZ8aiECxw" }]
   },
+];
+
+// Retain published stories when they leave the featured lineup.
+export const archivedProjects: Project[] = [
   {
-    number: "05",
+    number: "07",
+    slug: "canadian-experience-machine",
+    "title": "Canadian Experience",
+    "image": "/images/projects/canadian-experience.webp",
+    "imageAlt": "Canadian Experience desktop editor showing Harold, Sparty holding a Spartan flag, two SpartySnow 1000 machines, and the animation timeline below.",
+    "imageCaption": "Canadian Experience: Harold, Sparty with the MSU flag, and both SpartySnow 1000 machines sharing the timeline.",
+    "summary": "A C++17 and wxWidgets animation studio integrated with two pulley-driven snow machines for a 30-second scene.",
+    "tags": [
+      "C++17",
+      "wxWidgets",
+      "Animation",
+      "Object-Oriented Design"
+    ],
+    "problem": "Build an interactive 2D character animation studio and integrate two independent mechanical snow-machine simulations without tightly coupling the two C++ libraries.",
+    "approach": "Implemented Observer-synced views, hierarchical rotated transforms, linear keyframe tweening, and drawable adapters across a narrow machine interface with deterministic backward seeking and XML persistence.",
+    "result": "Completed the 30-second Yellow Snow Surprise animation across 40 keyframe times with 50 passing tests across both libraries.",
+    "links": [{ "label": "Animation Video", "href": "https://youtu.be/52TREg6TCmo" }]
+  },
+  {
+    number: "08",
     slug: "farmx",
     title: "FarmX - Sustainable Agriculture",
     image: "/images/projects/farmx-mhacks-2024.webp",
@@ -286,7 +329,7 @@ export const projects: Project[] = [
     ]
   },
   {
-    number: "06",
+    number: "09",
     slug: "micro-foods-market",
     title: "Micro Foods Market",
     image: "/images/projects/micro-foods-architecture.webp",
@@ -308,14 +351,8 @@ export const projects: Project[] = [
       "Created a cloud-deployment-ready backend foundation that strengthened service orchestration, authentication, and reusable architecture patterns.",
     links: [{ label: "GitHub", href: "https://github.com/apurva0510/MicroFoodMarket" }]
   },
-
-
-];
-
-// Retain published stories when they leave the featured lineup.
-export const archivedProjects: Project[] = [
   {
-    "number": "09",
+    "number": "10",
     "slug": "intel-sustainability",
     "title": "Intel Sustainability Analysis",
     "image": "/images/projects/intel-energy-analysis.webp",
@@ -332,7 +369,7 @@ export const archivedProjects: Project[] = [
     "result": "Recommended the Northwest based on the supplied energy data and its combination of surplus and renewable generation."
 },
   {
-    "number": "10",
+    "number": "11",
     "slug": "grammy-web-analytics",
     "title": "Grammy.com Web Analytics",
     "image": "/images/projects/grammy-web-analytics.webp",
@@ -351,7 +388,7 @@ export const archivedProjects: Project[] = [
 },
 
   {
-    "number": "07",
+    "number": "12",
     "slug": "airplane-rush",
     "title": "Airplane Rush",
     "image": "/images/projects/airplane-rush.webp",
@@ -384,7 +421,7 @@ export const archivedProjects: Project[] = [
     ]
 },
   {
-    number: "08",
+    number: "13",
     slug: "celebrity-face-recognition",
     title: "Celebrity Face Recognition",
     image: "/images/projects/alexnet.webp",

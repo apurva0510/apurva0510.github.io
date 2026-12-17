@@ -1,171 +1,355 @@
-type CaseStudy = {
+export type ArticleBlock = string
+  | { kind: "callout"; text: string }
+  | { kind: "code"; caption: string; code: string }
+  | { kind: "flow"; caption: string; steps: { title: string; detail: string }[] }
+  | { kind: "table"; caption: string; columns: string[]; rows: string[][] };
 
+type Chapter = { title: string } & ({ paragraphs: string[] } | { blocks: ArticleBlock[] });
+
+type CaseStudy = {
   published: string;
   // Existing retrospective stories use project dates; new stories default to publication dates.
   projectDate?: string;
   updated?: string;
   videoId?: string;
+  video?: { youtubeId: string; title: string; caption: string };
   headline: string;
   subtitle: string;
-  role: string;
+  role?: string;
   opening: string[];
-  chapters: { title: string; paragraphs: string[] }[];
+  stats?: { label: string; value: string }[];
+  chapters: Chapter[];
 };
 
 export const caseStudies: Record<string, CaseStudy> = {
+  "canadian-experience-machine": {
+    "projectDate": "2026-12-11",
+    "published": "2026-12-17",
+    "video": {
+      "youtubeId": "52TREg6TCmo",
+      "title": "Watch Yellow Snow Surprise",
+      "caption": "Final 30-second animation in C++17 and wxWidgets. Playback starts at 0:03 as Harold turns on Machine 1, triggers the yellow-snow machine at 0:18, and Sparty shuts it down at 0:27."
+    },
+    "headline": "Building a 2D animation studio and wiring two machines into it",
+    "subtitle": "Hierarchical characters, keyframe tweening, an Observer-driven timeline, and two C++ snow machines sharing a 30-second scene.",
+    "opening": [
+      "In Yellow Snow Surprise, Harold reaches for a switch, a machine starts turning, and a snowblower sends snow across the scene while Sparty reacts nearby. Everything on screen runs inside a C++17 and wxWidgets desktop animation studio built across two stages of CSE 335: first building the scene editor and keyframe timeline from scratch, then plugging an independent mechanical-simulation library into it.",
+      "The interesting engineering challenge was getting both halves to work together cleanly. Characters had to drag, rotate, and interpolate smoothly on a timeline, while two mechanical machines ran inside the same scene without the animation editor needing to know anything about motors, belts, or snow particles."
+    ],
+    stats: [
+      { label: "Frame rate", value: "30 fps" },
+      { label: "Final keyframe times", value: "40" },
+      { label: "Passing tests", value: "50" }
+    ],
+    "chapters": [
+      {
+        "title": "Characters built from nested parts",
+        "blocks": [
+          "Harold, Sparty, and props like our MSU flag are each built as a tree of drawable parts. Attaching a hand to an arm means moving or rotating the arm automatically carries everything downstream, while keeping drawing order separate from attachment so a flag can sit behind Sparty's hand while still tracking his movement.",
+          "Interactive editing meant reversing those transforms for mouse input. Dragging a rotated limb converts the screen delta back into the part's local angle. Clicking an image part reverses the transform and checks pixel transparency so empty PNG corners never steal a click, while polygon parts test against their transformed shape.",
+          "To keep the canvas and timeline ruler in sync, the scene acts as an **Observer** subject. Whenever a part moves or the playhead scrubs, every registered view redraws automatically and unregisters cleanly when closed."
+        ]
+      },
+      {
+        "title": "A timeline that interpolates between keyframes",
+        "blocks": [
+          "Animating frame by frame would make a 30-second clip tedious to edit, so properties store keyframes along a `30 fps` timeline and linearly interpolate positions and angles between the surrounding keyframes.",
+          "Every timeline scrub flows through one update path so the editor and timeline ruler stay aligned. Inserting or deleting keyframes in the middle of a sequence updates the surrounding keyframe indices right away so interpolation never jumps to the wrong interval."
+        ]
+      },
+      {
+        "title": "Plugging two machines into the same timeline",
+        "blocks": [
+          "To keep the mechanical library independent from the animation studio, the editor communicates through a narrow machine interface rather than reaching into motors or pulleys directly. Two drawable adapters place separate machines into the scene, each with its own position, scale, start and stop frames, and XML persistence.",
+          {
+            kind: "flow",
+            caption: "How timeline frames drive the mechanical assemblies without coupling the libraries",
+            steps: [
+              { title: "Animation timeline", detail: "Scrubs scene frames and triggers each machine during its active window." },
+              { title: "Machine adapter", detail: "Maps placement, scaling, hit testing, and XML settings across the boundary." },
+              { title: "Motors & belts", detail: "Passes rotation from source to sink, scaling speed by pulley ratios." }
+            ]
+          },
+          "Inside each machine, a motor produces rotation as time advances and passes it downstream from a source to a sink. Direct shafts preserve rotation speed, while belts scale speed according to the two pulley radii. On the first assembly, two belts and four pulleys drive a rotating flag and a white snowblower whose aim stays independent of the shaft powering its snow.",
+          "The second assembly adds a custom blue motor, cooling vents, a yellow caution sign, and a right-facing snowblower with two simulation twists: each new snow particle has a **10%** chance of turning yellow and a **5%** per-update chance of growing wider as it falls."
+        ]
+      },
+      {
+        "title": "Backward seeking and XML persistence",
+        "blocks": [
+          {
+            kind: "callout",
+            text: "Scrubbing backward in an animation editor is where hidden state breaks first. Resetting a machine clears active snow and restores emission and random state deterministically so jumping back to an earlier frame looks the same every time."
+          },
+          "The editor saves each machine's placement, selection, and active frame bounds right inside the animation's XML file. After sorting out CMake and macOS compatibility fixes for GoogleTest, wide-string dialog literals, and native Open/Save dialogs, the final check recorded **50 passing tests** across both the animation application and machine library."
+        ]
+      },
+      {
+        "title": "Directing the 30-second finale",
+        "blocks": [
+          "For the final `30`-second movie, Harold switches the first machine on at `3` seconds and off at `12`, starts the yellow-snow machine at `15` seconds, and triggers Sparty's reaction and punch before Sparty shuts the second machine down at `24` seconds.",
+          "Even with all that action, the entire 30-second animation only records **40** keyframe times; timeline tweening keeps the motion smooth between Harold and Sparty's gestures."
+        ]
+      }
+    ]
+  },
+  "traffic-aware-turtlebot": {
+    "projectDate": "2026-12-16",
+    "published": "2026-12-17",
+    "headline": "Teaching a TurtleBot when to steer and when to stop",
+    "subtitle": "Green tape, a cardboard box, a 250 × 250 px camera, and the ROS replay that turned a mysterious stop into a 2.5 cm experiment.",
+    "opening": [
+      "At `0:25` in the replay below, the robot knows exactly where to steer. The tape mask is crisp, the pursuit point sits ahead of it, and the arc shows the turn it could take. Its commanded speed is still zero. A cardboard box is sitting in the lane, and the LiDAR corridor is doing its job.",
+      "Later in practice, the robot stopped even with the box gone and a green stripe still visible in the frame. I built the system solo for Michigan State's autonomous vehicles course (CSE 434). Finding out why that second stop happened meant inspecting every link between raw pixels, odometry, and the supervisor's final velocity gate."
+    ],
+    stats: [
+      { label: "Camera preview", value: "250 × 250 px" },
+      { label: "Nominal lookahead", value: "0.75 m" },
+      { label: "Practice runs", value: "44.25 s / 46.25 s" }
+    ],
+    "video": {
+      "youtubeId": "2jC70K2XuBc",
+      "title": "Watch the robot make the call",
+      "caption": "Recorded forward practice run. Camera masks, sign boxes, targets, states, and velocity commands come from the ROS bag; the pursuit arc and LiDAR corridor are reconstructed from recorded targets and scans."
+    },
+    "chapters": [
+      {
+        "title": "The steering node can ask. The supervisor can say no.",
+        "blocks": [
+          "I split the driving loop into four ROS 2 nodes running on the course workstation while the TurtleBot 4 streams camera, LiDAR (`/scan`), and odometry over best-effort sensor QoS and executes velocity commands.",
+          {
+            kind: "flow",
+            caption: "Four workstation nodes between onboard sensors and wheel commands",
+            steps: [
+              { title: "Perception & tracker", detail: "Segments tape on 250 × 250 frames and projects lane boundaries onto the floor." },
+              { title: "Pure pursuit", detail: "Converts the moving floor target into a proposed linear and angular velocity." },
+              { title: "Behavior supervisor", detail: "Checks LiDAR corridor, sign holds, and 0.50 s staleness before publishing." }
+            ]
+          },
+          "Logging the **proposed** and **final** velocity commands side by side made debugging much faster. At `0:25`, pure pursuit is still outputting a clean turn command; the supervisor overrides it to zero because the LiDAR corridor is occupied, and enforces a `0.30 s` recovery dwell after any stop-sign hold clears so the robot does not chatter between moving and stopping."
+        ]
+      },
+      {
+        "title": "What one stripe and a cropped sign can tell you",
+        "blocks": [
+          "Through a narrow `250 × 250` RGB preview, a `yolo11n-seg` model (trained for 50 epochs on 276 training frames to **0.841** box mAP50 and **0.621** mask mAP50) segments green tape pixels, falling back to `416 px` at `0.30` confidence if `320 × 320` at `0.50` returns an empty mask. Using the calibrated camera model and pose at the image timestamp, each pixel becomes a ray intersected with the ground plane in meters.",
+          "At a bend, one tape boundary slips out of view. To keep steering, the tracker stores recent floor points in the **odometry frame** and transforms them back into the robot's current base frame as it turns. Matching the visible stripe against expected history tells us whether we are looking at the left or right boundary, so offsetting **0.35 m** inward recovers a center steering target.",
+          {
+            kind: "code",
+            caption: "Pure-pursuit curvature from the selected ground target (x, y) in the robot base frame.",
+            code: "curvature = (2.0 * y) / (x * x + y * y)"
+          },
+          "Sign memory uses the same odometry trick. Depth comes from the detected bounding-box height `h`, focal length `f_y`, and the `0.07 m` printed sign height (`Z = f_y * H / h`), then saves into the odometry frame so the supervisor still triggers its 3-second hold at **0.30 m** even after the sign slides off the side of the frame.",
+          {
+            kind: "callout",
+            text: "Edge-clipped boxes distort monocular depth: on the reverse run, as the sign clipped the edge of the frame, its predicted box height jumped from ~19 px to ~28 px, cutting estimated camera depth by roughly a third right before it left view."
+          }
+        ]
+      },
+      {
+        "title": "The cutoff was 60 cm. The tape was just short.",
+        "blocks": [
+          "In one forward practice run, the robot resumed after I lifted the box and then immediately froze again. The tape mask still looked fine on screen, so why did the target vanish? The live log showed the visible projected stripe ending just short of the tracker's **0.60 m** recovery cutoff.",
+          "My first offline ROS bag replay still found a target. Shortening the projected range by **2.5 cm** in replay exposed how fragile that threshold was. Once I allowed a fresh, unambiguous bearing match to pull the target as close as **0.55 m** and verified the change against our other recorded bags, the next physical run cleared the bend cleanly.",
+          "Replay cannot test everything, though: a bag freezes the camera frames the robot originally saw, whereas changing steering changes the next frame in the real hallway."
+        ]
+      },
+      {
+        "title": "Practice passes, telemetry, and a tougher demo",
+        "blocks": [
+          {
+            kind: "table",
+            caption: "Key moments across the recorded forward and opposite-direction practice bags",
+            columns: ["Run & time", "What the telemetry shows"],
+            rows: [
+              ["Forward · 0:25", "Valid lane target and pursuit arc, but LiDAR sees the box and holds speed at zero"],
+              ["Reverse · 0:15", "Obstacle stop triggers cleanly approaching from the opposite end of the hall"],
+              ["Reverse · 0:31", "LiDAR corridor is clear while the supervisor holds for the remembered stop sign"],
+              ["Reverse · 0:47", "Tape ends, no valid target remains, and the supervisor halts at the course finish"]
+            ]
+          },
+          "Both final practice passes (forward and reverse, using the exact same launch and settings) reached the end of the tape without manual steering corrections in **44.25 s** and **46.25 s**, with stop-sign holds of **3.05 s** and **3.00 s**.",
+          "In the graded demo, the robot stopped autonomously for both the sign and the box, then stalled near the bend where I nudged it by hand to keep moving. Next, I would record a grid of starting poses and headings just before the bend, log the first frame where `lane_perception` drops its target, and compare the predicted masks against the projected ground traces to widen the recovery margin."
+        ]
+      }
+    ]
+},
   "intel-sustainability": {
     "projectDate": "2024-12-02",
     "published": "2026-11-05",
     "headline": "Choosing a data center region by looking beyond total power",
-    "subtitle": "Using Tableau to compare regional electricity supply, demand, and renewable generation for an Intel-sponsored analytics project.",
-    "role": "Global Career Accelerator · Tableau analysis and recommendations",
+    "subtitle": "548,951 hourly grid records, Tableau null-handling quirks, and why the Northwest stood out for an Intel-sponsored siting analysis.",
     "opening": [
-        "Where should a new data center go if its electricity supply needs to support both growth and sustainability? That was the question behind an Intel-sponsored project I completed through the Global Career Accelerator.",
-        "I used Tableau to explore regional generation, demand, and the sources behind that electricity. My recommendation was the Northwest. Getting there meant looking beyond which region produced the most power and asking how much was available, when it was available, and where it came from."
+      "Where should a new data center go if its grid needs to support both heavy compute growth and sustainability? That was the brief behind an Intel-sponsored analytics project I built in Tableau through the Global Career Accelerator.",
+      "Looking only at which region generates the most megawatt-hours gives the wrong answer. Recommending the **Northwest** meant pairing net surplus after demand with renewable share, hourly generation swings, and one subtle Tableau formula quirk hidden in the dataset."
+    ],
+    stats: [
+      { label: "Hourly grid records", value: "548,951" },
+      { label: "Balancing authorities", value: "63" },
+      { label: "Northwest renewable share", value: "41.92%" }
     ],
     "chapters": [
-        {
-            "title": "Start with what is left after demand",
-            "paragraphs": [
-                "A large generation total does not tell you how much room a region has for another major electricity consumer. I compared supply and demand alongside net production, then looked at how those relationships changed over time.",
-                "The workbook brought those questions into separate views: net production, regional supply and demand, renewable generation, source breakdowns, and hourly changes. I could filter by region and change the time period instead of relying on one national total."
+      {
+        "title": "Start with what is left after demand",
+        "blocks": [
+          "Across **548,951** hourly records covering **63** balancing authorities and **13** regional codes in 2022, five regions posted a net electricity surplus: **Mid-Atlantic**, **Northwest**, **Southwest**, **Central**, and **Southeast**.",
+          "I built seven linked Tableau views comparing net production against regional supply and demand, source breakdowns, and hourly deltas so filters for region, source, and day/week/month time windows stayed synchronized across one dashboard."
+        ]
+      },
+      {
+        "title": "The energy mix and a null-handling catch",
+        "blocks": [
+          "Evaluating surplus alongside generation mix pushed the **Northwest** to the top: it delivered the second-largest net surplus while leading the country in renewable share (**41.92%**, anchored by hydropower), ahead of **Central (39.53%)** and **California (34.91%)**. Both Northwest and Central also relied on a renewable source as their single largest generator.",
+          {
+            kind: "table",
+            caption: "Top regions by renewable share under the workbook's row-level formula",
+            columns: ["Region", "Renewable share", "Key grid takeaway"],
+            rows: [
+              ["Northwest", "**41.92%**", "Second-largest net surplus + renewable hydro anchor"],
+              ["Central", "39.53%", "Net surplus with renewable as #1 source"],
+              ["California", "34.91%", "High renewable share, distinct hourly swings"]
             ]
-        },
-        {
-            "title": "The energy mix changed the recommendation",
-            "paragraphs": [
-                "My analysis identified the Northwest, Central, and California as the leading regions by renewable share. Central and Northwest also had a renewable source as their largest generation source. That made the composition of supply important to the comparison.",
-                "I recommended the Northwest because it combined substantial surplus with the highest renewable share in my analysis, around 42%. Its hydropower contribution was another reason to examine it closely. The recommendation weighed available power and its sources together, rather than treating sustainability as a separate chart at the end."
-            ]
-        },
-        {
-            "title": "A region is not one constant number",
-            "paragraphs": [
-                "The time-based views helped me inspect changes hidden by annual summaries. I looked at monthly surplus and hourly generation patterns, including the differences between California and the Northwest. The dashboard connected region filters, source selections, and time-period controls so those comparisons could be explored together.",
-                "The supplied screenshot shows one of those views: energy generated by source across 2022. Keeping the source lines separate made the changing mix visible instead of flattening everything into a total."
-            ]
-        },
-        {
-            "title": "What the analysis could actually decide",
-            "paragraphs": [
-                "This was a sponsored learning project, not a data center siting decision made by Intel. My workbook supported a regional recommendation from the supplied energy data. It did not establish that a particular site had transmission access, permits, contracts, or enough capacity for a specified facility.",
-                "The useful lesson was learning to turn several related views into one explainable recommendation. I had to say why the Northwest looked promising and which parts of that conclusion the data could support. That connection between energy data and an operational question is what I still like about the project."
-            ]
-        }
+          },
+          {
+            kind: "callout",
+            text: "Row-level Tableau math only counted an hour when wind, solar, and hydro were all non-null. Treating missing source rows as zero instead pushes Northwest's renewable share to 52.25%, which is why reporting the exact formula alongside ~42% matters."
+          }
+        ]
+      },
+      {
+        "title": "Reading time-series charts without fooling yourself",
+        "blocks": [
+          "Annual totals hide grid behavior. Splitting energy generated by source across 2022 showed how seasonal hydro and wind shifted month to month, while the hourly delta view tracked step-over-step growth (like California wind ramping from noon to 10 p.m., which shows upward momentum rather than peak absolute output).",
+          "Just as important was keeping the recommendation honest about scope: regional generation surplus is a first-pass screening filter, not proof of local transmission headroom, permits, land contracts, or 24/7 carbon-free matching at a specific site."
+        ]
+      }
     ]
-},
+  },
   "grammy-web-analytics": {
     "projectDate": "2024-10-08",
     "published": "2026-11-05",
     "headline": "Did splitting Grammy.com into two sites help its audiences?",
-    "subtitle": "An Excel analysis of audience behavior after Grammy.com and RecordingAcademy.com became separate websites.",
-    "role": "Global Career Accelerator · Excel analysis and recommendations",
+    "subtitle": "2,827 daily Excel rows, 43× ceremony spikes, mobile lookups, and why a significant t-test still isn't an A/B test.",
     "opening": [
-        "The Recording Academy had split Grammy.com and RecordingAcademy.com to serve different audiences. In this sponsored Global Career Accelerator project, I examined the supplied website data to decide whether keeping them separate made sense.",
-        "The answer was not that every metric improved. People viewed more pages per session and bounce rates fell, but time on Grammy.com dropped. My job was to make a recommendation that accounted for all of that."
+      "On February 1, 2022, the Recording Academy split Grammy.com and RecordingAcademy.com to serve fans and industry members separately. Using Excel on **2,342** daily Grammy.com rows and **485** RecordingAcademy.com rows, I had to decide whether keeping them apart actually worked.",
+      "The catch was that the metrics did not agree. Pages per session rose and bounce rates dropped on both sites, yet average session duration on Grammy.com fell from `~103 s` to `~83 s`. A useful recommendation had to hold onto that contradiction."
+    ],
+    stats: [
+      { label: "Ceremony traffic spike", value: "43×" },
+      { label: "Post-split mobile share", value: "73.69%" },
+      { label: "Daily rows analyzed", value: "2,827" }
     ],
     "chapters": [
-        {
-            "title": "Award nights were a different kind of day",
-            "paragraphs": [
-                "I started by plotting daily visitors and comparing ceremony days with regular days using a PivotTable. Ceremony days averaged roughly 1.39 million visitors, compared with about 32,400 on a regular day. The size of that difference made the event calendar hard to ignore.",
-                "The assignment used February 1, 2022 as the content-split boundary. I classified the Grammy.com records before and after that date so I could compare the former combined site with the two separate audiences."
+      {
+        "title": "Award nights were a different planet",
+        "blocks": [
+          "Before comparing before and after, a PivotTable across daily traffic made one confound impossible to ignore: the 13 labeled Grammy Awards days averaged **1.39 million** visitors compared to **32,388** across 2,329 regular days, a **43×** jump.",
+          "Using an Excel `IF` boundary on February 1, 2022 separated pre-split Grammy.com traffic from the two focused sites so event-day spikes wouldn't quietly distort engagement averages."
+        ]
+      },
+      {
+        "title": "Compare behavior, not just raw traffic",
+        "blocks": [
+          "I used `GETPIVOTDATA` across four PivotTables to compute weighted pages per session (`total pageviews / total sessions`) and bounce rate (`bounced sessions / total sessions`) alongside unweighted daily session duration.",
+          {
+            kind: "table",
+            caption: "Engagement before and after the February 1, 2022 website split",
+            columns: ["Metric", "Combined site", "Grammy.com (after)", "RecordingAcademy.com (after)"],
+            rows: [
+              ["Pages per session", "1.86", "2.25", "2.78"],
+              ["Bounce rate", "41.6%", "40.2%", "33.7%"],
+              ["Avg. session duration", "~103 s", "~83 s", "~129 s"]
             ]
-        },
-        {
-            "title": "Compare behavior, not just traffic",
-            "paragraphs": [
-                "I calculated pages per session from total pageviews divided by total sessions, and bounce rate from bounced sessions divided by all sessions. The former combined site had about 1.86 pages per session. After the split, Grammy.com had 2.25 and RecordingAcademy.com had 2.78.",
-                "Bounce rate moved from 41.6% for the combined site to 40.2% for Grammy.com and 33.7% for RecordingAcademy.com. Those measures supported keeping the sites separate: each site appeared to be doing a better job of encouraging interaction.",
-                "Time on site complicated that picture. Using the assignment’s average of daily session-duration values, I found roughly 103 seconds for the combined site, 83 seconds for Grammy.com, and 129 seconds for RecordingAcademy.com. I kept that difference in the recommendation instead of describing the split as an improvement on every measure."
-            ]
-        },
-        {
-            "title": "The audience also changed the design priorities",
-            "paragraphs": [
-                "I used XLOOKUP to match mobile visitor counts by date. The calculated mobile share was about 73.7%, making mobile experience a substantial part of the audience question.",
-                "The competitor comparison added another useful tension. The supplied American Music Awards dashboard showed longer visits and more pages per visit, but also a higher bounce rate. In my written response, I noted that a shorter visit could mean someone found the information they needed quickly. Longer sessions alone were not enough to call one experience better."
-            ]
-        },
-        {
-            "title": "Make the recommendation without overstating the test",
-            "paragraphs": [
-                "I recommended that the websites stay separate, based on the pages-per-session and bounce-rate differences while acknowledging the mixed duration results. I also completed the workbook’s extension using supplied control and test values to test whether pages per session differed at a 5% significance threshold.",
-                "That exercise was separate from proving that the website split caused every observed change. This was a before-and-after analysis with different audiences and event patterns, not a randomized rollout that I ran for the Recording Academy.",
-                "The project taught me to keep the recommendation and the uncomfortable numbers in the same story. A useful analysis should help someone decide what to do while still showing what the metrics do not settle."
-            ]
-        }
+          },
+          "Joining post-split mobile visits with `XLOOKUP` surfaced a **73.69%** mobile share (`15.58M` of `21.14M` visits), while the supplied American Music Awards benchmark showed longer sessions (`353 s`) alongside a much worse bounce rate (`54.31%`). A shorter visit on Grammy.com can mean a mobile fan found the winner or clip they wanted right away."
+        ]
+      },
+      {
+        "title": "Keep the recommendation and the stats caveats together",
+        "blocks": [
+          "I recommended keeping the sites separate based on higher interaction depth and lower bounce rates across both audiences, while keeping the shorter Grammy.com session time visible in the readout.",
+          {
+            kind: "callout",
+            text: "Excel's Welch two-sample t-test on daily pages per session returned `t = 27.66` (`p ≈ 4.61e-103`, unweighted daily means of `1.5891` vs. `2.7834`). Even though the prompt labeled it an A/B test, comparing different calendar windows and sites is a before-and-after study, not a randomized rollout."
+          }
+        ]
+      }
     ]
-},
+  },
 
   "airplane-rush": {
     "projectDate": "2026-10-04",
     "published": "2026-11-04",
     "headline": "Turning a crowded airplane into a co-op game",
-    "subtitle": "How I shaped Airplane Rush around moving crew, impatient passengers, and the challenge of keeping a shared flight fun.",
-    "role": "Side project · Game concept, product direction, and iteration",
+    "subtitle": "How I shaped Airplane Rush around moving crew, optimistic multiplayer polling, atomic coin ledgers, and keeping a shared flight fun.",
     "opening": [
-        "Handshake’s Create a Multiplayer Game mission gave me a reason to try an idea I wanted to play with friends: a small group joining from their own devices and immediately having something to do together. An airplane cabin gave it a clear setting: passengers need things, the crew has limited hands, and landing puts a deadline on everything.",
-        "Airplane Rush became a cooperative cabin-service game for two to six players. You share a room code, collect water, coffee, snacks, or blankets, and get them to passengers before their patience runs out. Everyone works toward the same cabin satisfaction target.",
-        "I directed the concept, controls, difficulty, and progression, using Codex to help implement the web application. The interesting part for me was taking a working version and deciding what needed to change before it felt like the game I had in mind."
+      "Handshake's Create a Multiplayer Game challenge gave me an excuse to build something I actually wanted to play with friends: a small group joining from their own phones or laptops and immediately having chaos to coordinate. An airplane cabin gave it a clean rule set: passengers want things, your crew only has two hands, and landing puts a hard clock on everything.",
+      "**Airplane Rush** became a cooperative cabin-service game for **2 to 6 players**. You share a room code, haul water, coffee, snacks, and blankets down the aisle, and keep cabin satisfaction up before the flight lands. I directed the mechanics, controls, pacing, and progression using Codex for implementation."
+    ],
+    stats: [
+      { label: "Players per room", value: "2 to 6" },
+      { label: "Flight timer", value: "3 min" },
+      { label: "Server sync rate", value: "~900 ms" }
     ],
     "chapters": [
-        {
-            "title": "The crew had to move",
-            "paragraphs": [
-                "I had been working through object-oriented game development in CSE 335 and wanted to try a separate game outside the assignments. I carried over the habit of thinking about objects, state, and interactions, without reusing the coursework code. This project used React and TypeScript in the browser.",
-                "Physical movement mattered to the idea. I wanted players to move crew sprites through the cabin, rather than serve every seat from a stationary dashboard. A two-item tray means each trip involves a choice: what should I carry, and which passengers can I reach with it? Keyboard and touch controls let people participate from different devices."
+      {
+        "title": "Physical movement and a tray that acts like a tray",
+        "blocks": [
+          "Working through object-oriented game design in CSE 335 got me thinking about entities and interactions outside of coursework (without reusing any class code). I wanted players physically moving crew sprites down aisles rather than clicking seats from a static dashboard. Carrying only **two items** turns every trip into a routing decision.",
+          "For inventory controls, I cut out extra discard buttons or trash zones cluttering the cabin. Dragging a supply onto an occupied tray slot swaps it; dragging an item outside the tray drops it. Showing individual passenger satisfaction alongside the cabin average lets players spot who is about to boil over instead of guessing from one room-wide bar."
+        ]
+      },
+      {
+        "title": "Scaling the cabin without making players ragequit",
+        "blocks": [
+          "Early two-player rounds ended far too fast, so I anchored every flight to a shared **3-second** countdown and a full **3-minute** flight. As players advance, the cabin widens and changes how the crew has to split the floor.",
+          {
+            kind: "table",
+            caption: "Cabin progression and pacing adjustments",
+            columns: ["Layout stage", "Spatial change", "Balancing adjustment"],
+            rows: [
+              ["2 -> 3 -> 4 seats/row", "Single aisle, shorter service loops", "Gradual request ramp across the 3-min flight"],
+              ["6 -> 9 seats/row", "Middle block and second aisle", "Extra passenger patience + softer expiry penalties"]
             ]
-        },
-        {
-            "title": "Make the tray behave like a tray",
-            "paragraphs": [
-                "Inventory controls were one of the places where I pushed for simpler interactions. I did not want a separate discard button or a special disposal zone competing with the cabin. Dragging a supply onto an occupied tray slot replaces that item; dragging an item outside the tray discards it.",
-                "That detail kept the action close to the object being changed. The player could correct a mistake and get back to serving. I also wanted individual passenger satisfaction to be visible alongside the cabin average, so players could see who needed attention instead of reacting only to one shared number."
-            ]
-        },
-        {
-            "title": "Bigger cabins needed more patience",
-            "paragraphs": [
-                "Early two-player rounds ended too quickly. I changed the pacing to a full three-minute flight, preceded by a shared three-second countdown. Players needed enough time to settle into the service loop together.",
-                "Progression expands the cabin from two seats per row to three, four, six, and eventually nine. The wider layouts introduce a middle block and a second aisle. That changes the routes players take and gives a group more to coordinate.",
-                "I explicitly wanted to avoid difficulty that would make people ragequit. More seats already mean longer journeys, so wider cabins get more passenger patience. Request intensity increases gradually, and expiry penalties were reduced. Those adjustments came from reviewing the early builds and preliminary simulations. Playing with a friend later gave me a chance to try the resulting game together."
-            ]
-        },
-        {
-            "title": "One flight, shared across devices",
-            "paragraphs": [
-                "The multiplayer implementation keeps an authoritative room state on the server. Browsers send actions and poll for updates roughly every 900 milliseconds. Version checks help prevent simultaneous updates from overwriting each other. It uses HTTP polling rather than WebSockets.",
-                "That shared state matters when several people act at once: serving a passenger, changing a tray, or starting a rematch needs to resolve consistently for the room. The implementation uses Cloudflare-compatible routes and D1/SQLite storage, with React rendering each player’s view."
-            ]
-        },
-        {
-            "title": "A reason to take another flight",
-            "paragraphs": [
-                "I later added coins, crew colors, milestones, personal records, and a global leaderboard. The colors are cosmetic, so returning players do not gain a service advantage over someone joining for the first time.",
-                "Persistent rewards brought a different set of questions. Could landing or rematching award the same coins twice? Could a player buy something they could not afford? An atomic reward ledger records each profile’s payout for a round once. Local integration checks covered duplicate reward claims, balances, ownership, and equipped colors.",
-                "The game is published and playable, with a limitation worth making clear: saved progress belongs to a browser crew pass. There is no account recovery or cross-device login yet, and clearing cookies starts a new pass. Player names and completed-flight scores appear publicly on the leaderboard."
-            ]
-        },
-        {
-            "title": "We kept playing",
-            "paragraphs": [
-                "I played Airplane Rush with a friend, and we both stayed with it for a good while. He had a lot of fun. After spending so much time specifying interactions and checking behavior, it felt good to spend time simply playing the game together.",
-                "That session gave me a reason to keep working on it. I would still like to watch a larger group play without me explaining anything: where they hesitate, how they share the work, and whether they want another flight. For now, I had made something a friend and I enjoyed spending time with."
-            ]
-        }
+          },
+          "Wider cabins already punish players with longer walks around the center block. Adjusting patience and trimming expiry penalties after watching early runs and simulations kept harder levels hectic instead of frustrating."
+        ]
+      },
+      {
+        "title": "Authoritative state over HTTP polling",
+        "blocks": [
+          "Instead of managing persistent WebSockets, the React 19 + TypeScript client sends player actions to Cloudflare-compatible routes backed by D1/SQLite and Drizzle, then polls an authoritative server room state roughly every **900 ms** with optimistic version checks.",
+          "When two players serve the same row or mash rematch at the same millisecond, version checks keep room state consistent across everyone's screen without needing complex socket infrastructure."
+        ]
+      },
+      {
+        "title": "Cosmetic coins, atomic payouts, and an actual playtest",
+        "blocks": [
+          "To give groups a reason for another flight, I added persistent coins (`10` per flight, `5` per delivery, `20` extra per level clear), six cosmetic crew colors, four milestones, and a global leaderboard. Keeping unlocks strictly cosmetic ensures returning players never outperform first-time friends.",
+          "Persistent rewards meant locking down edge cases: could landing or rematching pay out twice, or could a player buy a color they couldn't afford? An atomic reward ledger keys payouts per profile and round so duplicate claims fail cleanly, verified with local integration tests.",
+          {
+            kind: "callout",
+            text: "Progress lives in an `HttpOnly` browser crew pass rather than full accounts. Clearing cookies starts a fresh pass, and completed-flight scores appear publicly on the leaderboard."
+          },
+          "Best of all, I sat down for a real session with a friend and we genuinely kept playing flight after flight. After spending weeks tuning rules and testing edge cases, watching someone actually have fun with it was the best signal I could ask for."
+        ]
+      }
     ]
-},
+  },
   "spartys-boots": {
     projectDate: "2026-11-03",
     published: "2026-11-04",
     "videoId": "gOyZ8aiECxw",
     "headline": "Wiring a circuit to make Sparty kick",
     "subtitle": "Building a Spartan take on Rocky’s Boots with a five-person team, and helping organize the work across six sprints.",
-    "role": "C++ development, sprint coordination, and peer review · Team Dynamo",
     "opening": [
       "Sparty’s Boots takes inspiration from Rocky’s Boots and gives the logic-circuit game a Michigan State theme. Products move down a conveyor, and the player builds a circuit to decide which ones Sparty should kick. A sensor can report a product’s properties, a beam detects its presence, and logic gates turn those signals into an action. Getting the right answer means getting the timing right, too.",
       "Our five-person team built it for CSE 335 using C++17 and wxWidgets. Over six sprints, I worked on the drawing and coordinate system, interactive wiring, SR and D flip-flops, and editing tools. I also helped plan tasks, coordinate changes to shared code, and review teammates’ work."
+    ],
+    stats: [
+      { label: "Playable levels", value: "8" },
+      { label: "Team sprints", value: "6" },
+      { label: "Passing tests", value: "88" }
     ],
     "chapters": [
       {
@@ -177,10 +361,10 @@ export const caseStudies: Record<string, CaseStudy> = {
       },
       {
         "title": "Getting five people’s work to fit together",
-        "paragraphs": [
+        "blocks": [
           "I helped break the assignment into work we could build in sequence. Drawing, window scaling, and level loading had to come first. Wiring depended on those foundations, and gameplay depended on the circuit working. We planned the sprints around that order, leaving the final stretch for integration and fixes.",
           "I took a turn as sprint lead and helped scope development and review tasks in Trello. In the later sprints, each person had two development tasks and two reviews. We included tests in the definition of done and tried to keep closely related classes with one owner, so it was clear who needed to agree on an interface.",
-          "Most of my teammates were unfamiliar with Git, so I chose to keep us on a shared main branch rather than introduce several branches while they were learning. We divided the work by class and feature, agreed on ownership, and coordinated changes to common files. That division worked: we did not run into merge conflicts.",
+          "Most of my teammates were unfamiliar with Git, so I chose to keep us on a shared `main` branch rather than introduce several branches while they were learning. We divided the work by class and feature, agreed on ownership, and coordinated changes to common files. That division worked: we did not run into merge conflicts.",
           "I also reviewed level loading, scoring and progression, deletion, and the final interactions. If a gate disappeared but left connections behind, or a feature did not behave correctly in play, I asked for the specific fix before approving it. The review had to follow what happened in the game."
         ]
       },
@@ -193,10 +377,19 @@ export const caseStudies: Record<string, CaseStudy> = {
       },
       {
         "title": "When the circuit needs to remember",
-        "paragraphs": [
-          "In Sprint 5, I implemented the SR and D flip-flops for the later levels. Their behavior depends on retained state: the SR gate can set, reset, or keep its output, while the D gate captures a value on a zero-to-one clock transition. The game also represents Unknown alongside One and Zero, so ordinary Boolean logic was not enough.",
+        "blocks": [
+          "In Sprint 5, I implemented the SR and D flip-flops for the later levels. Their behavior depends on retained state: the SR gate can set, reset, or keep its output, while the D gate captures a value on a zero-to-one clock transition. The game also represents `Unknown` alongside `One` and `Zero`, so ordinary Boolean logic was not enough.",
           "Restarting a conveyor run needs to reset that state while preserving the player’s wires. Feedback circuits added another challenge because stored values and current signals have to be handled in the right order. A circuit can look correctly connected and still behave incorrectly if its state changes at the wrong point in the frame.",
-          "The finished game updates each frame in a defined order: move products, sample detectors, evaluate the circuit, update Sparty, then score. That order matters because the circuit needs to respond to the product currently at the beam."
+          "The finished game updates each frame in a defined order: move products, sample detectors, evaluate the circuit, update Sparty, then score. That order matters because the circuit needs to respond to the product currently at the beam.",
+          {
+            kind: "flow",
+            caption: "Frame update sequence",
+            steps: [
+              { title: "Move & sample", detail: "Move products down the belt, then sample detectors." },
+              { title: "Evaluate circuit", detail: "Propagate signals through gates and flip-flops." },
+              { title: "Sparty & score", detail: "Update Sparty on the beam signal, then score." }
+            ]
+          }
         ]
       },
       {
@@ -208,9 +401,12 @@ export const caseStudies: Record<string, CaseStudy> = {
       },
       {
         "title": "Eight levels, completed and submitted",
-        "paragraphs": [
-          "Near the deadline, we tested full circuits and compared the gameplay with the instructor’s version. That caught issues isolated tests could miss: flip-flops needed to reset correctly on restart, feedback had to preserve the right state, and a kick animation had to actually kick the product.",
-          "We completed and submitted the project. Final verification covered gameplay through Level 8, Windows animation, and a clean-checkout build. The November 2 build and test run reported 88 passing tests across 19 suites.",
+        "blocks": [
+          {
+            kind: "callout",
+            text: "Near the deadline, we tested full circuits and compared the gameplay with the instructor’s version. That caught issues isolated tests could miss: flip-flops needed to reset correctly on restart, feedback had to preserve the right state, and a kick animation had to actually kick the product."
+          },
+          "We completed and submitted the project. Final verification covered gameplay through Level 8, Windows animation, and a clean-checkout build. The November 2 build and test run reported **88 passing tests across 19 suites**.",
           "I came away with experience on both sides of a team project: writing the interactions and stateful gates, and helping organize the tasks and reviews needed to finish the game. Seeing all eight levels working together was the result of that shared effort."
         ]
       }
@@ -219,51 +415,96 @@ export const caseStudies: Record<string, CaseStudy> = {
   "argus": {
     projectDate: "2026-07-02",
     published: "2026-10-29",
-    "headline": "I built Argus to help my dad research the AI infrastructure market",
-    "subtitle": "How a family request grew into a daily research tool—and why the next useful feature was a clearer explanation.",
-    "role": "Creator of Argus",
+    "headline": "My dad wanted to research AI infrastructure beyond Nvidia. So I built Argus.",
+    "subtitle": "33 PostgreSQL tables, explainable pullback scoring, backtested signals, and why I killed my own return predictor.",
     "opening": [
-      "Argus began with my dad. He wanted to research companies connected to AI and data centers, including businesses beyond the obvious names. Prices were only one piece of that research. There were also company filings, news, valuations, and notes about why a company might be worth following.",
-      "I built a place to bring those pieces together. It became Argus: a research application that my dad uses every day, with watchlists, company research, explainable scores, and a place to keep track of an investment thesis."
+      "Everyone already knew Nvidia. What my dad wanted to track was the rest of the AI buildout: the power utilities, cooling vendors, memory suppliers, and networking companies sitting underneath the data-center boom. Instead, his research lived across ten browser tabs of stock charts, SEC filings, news feeds, and scattered notes.",
+      "That became **Argus**, a market intelligence platform built for two people: me as the engineer, and my dad as the daily user. It is deliberately not a trading app. Every day he opens it to scan theme watchlists, check why a stock pulled back, read filings, and pressure-test his own investment theses."
+    ],
+    stats: [
+      { label: "Companies tracked", value: "53" },
+      { label: "PostgreSQL tables", value: "33" },
+      { label: "Data sources", value: "6" },
+      { label: "Passing tests", value: "589" }
     ],
     "chapters": [
       {
-        "title": "Following a question through the research",
-        "paragraphs": [
-          "The question behind the app was more specific than “which AI stock is going up?” My dad wanted to explore companies and sectors connected to the buildout of AI infrastructure, including ones that might be receiving less attention. That meant the product needed room for semiconductors, memory, power, and other supporting businesses, rather than one undifferentiated list of technology stocks.",
-          "The workflow starts with a watchlist. From there, a company view brings together its price history, financial metrics, news, and SEC filings. A pullback view helps narrow the research list, while valuation comparisons add context about how a company looks against its peers. Bull and bear theses, conviction levels, and review dates preserve the reasoning behind an idea.",
-          "I wanted a person to be able to return to an idea and understand what had changed. A price movement, an earnings release, and an old research note tell different parts of the story. Putting them together was more useful than adding another chart."
+        "title": "Six free feeds, zero manual tabs",
+        "blocks": [
+          "Argus runs on five scheduled GitHub Actions jobs that pull intraday prices (`yfinance`), SEC `10-K`/`10-Q`/`8-K` filings (`EDGAR`), macro series (`FRED`), earnings calendars, and news (`RSS` and `GDELT`) into a 33-table relational warehouse. To stay on free feeds without hitting rate limits, news ingestion queries broad infrastructure topics instead of polling ticker by ticker.",
+          {
+            kind: "flow",
+            caption: "How raw market feeds become an explainable watchlist",
+            steps: [
+              { title: "Ingest & normalize", detail: "Scheduled jobs pull prices, filings, macro rates, and news into 33 tables." },
+              { title: "Score & contextualize", detail: "Combine RSI, drawdown, peer multiples, and sector macro pressure." },
+              { title: "Track human theses", detail: "Pair signals with bull/bear notes, conviction scores, and review timers." }
+            ]
+          },
+          "Local development defaults to SQLite so anyone can run it without cloud setup, while the hosted app runs on Supabase PostgreSQL so concurrent refresh jobs and user sessions do not collide. A shared `safe_execute_query` wrapper reconciles type differences, and moving to PostgreSQL in CI caught a production crash where Postgres could not infer a nullable parameter type.",
+          "Once my dad started opening the app daily, stale status alerts became a trust problem. A refresh job would fail, retry cleanly, and still leave an error banner up because the health query fetched the most recent failure instead of checking each job's latest run. Reversing the order with a `MAX(id)` subquery kept the history intact while clearing resolved warnings automatically.",
+          {
+            kind: "code",
+            caption: "The job-health query. Selecting the latest run per job first stops resolved failures from sticking.",
+            code: [
+              "SELECT jr.job_name, jr.finished_at, jr.error_text",
+              "FROM job_runs jr",
+              "JOIN (",
+              "    SELECT job_name, MAX(id) AS max_id",
+              "    FROM job_runs",
+              "    GROUP BY job_name",
+              ") latest ON jr.id = latest.max_id",
+              "WHERE jr.status = 'failed'",
+              "ORDER BY jr.id DESC LIMIT 1;"
+            ].join("\n")
+          }
         ]
       },
       {
-        "title": "Letting a real user shape the product",
-        "paragraphs": [
-          "My dad kept asking for new symbols and ways to research different themes. Those requests changed the structure of the product. For example, I separated semiconductors and memory into their own bucket and removed data-center REITs when they no longer matched the research he wanted to do.",
-          "The same judgment applied to the AI infrastructure index. Highly speculative, pre-revenue names could distort its performance and make it less representative of the core theme. I kept those companies out of the core index while retaining room to research them separately.",
-          "These were product decisions as much as data decisions. The useful universe was the one that fit the research routine. It needed to be maintained as that routine evolved."
+        "title": "Scoring pullbacks without hiding behind a black box",
+        "blocks": [
+          "The **Pullback Finder** ranks candidates using rules a human can actually inspect. It blends 52-week drawdown, RSI, and news sentiment with peer-relative valuation (`EV/Sales` and `Forward P/E` percentiles inside each theme) and a sector-aware macro penalty.",
+          {
+            kind: "table",
+            caption: "How valuation and macro rules adjust a company's opportunity score",
+            columns: ["Signal layer", "Condition", "Score impact"],
+            rows: [
+              ["Peer valuation", "Cheap (<=30th percentile in sector/theme)", "+5.0"],
+              ["Peer valuation", "Stretched (>=70th percentile)", "-5.0"],
+              ["Valuation + growth", "Stretched with zero or negative revenue growth", "-10.0"],
+              ["Macro rate pressure", "High yields/CPI on Power, Utilities, or Data Centers", "-3 to -10"],
+              ["Macro rate pressure", "Software, Semiconductors, and Cybersecurity", "0.0"]
+            ]
+          },
+          "That macro split came directly from how the underlying businesses behave. Rising 10-year Treasury yields and core CPI squeeze debt-heavy utilities, grid operators, and data-center builders far harder than asset-light software or chip designers. Leaving software and semis untouched keeps rate-driven noise from burying good technical setups.",
+          "I also learned to treat the tracked universe as product design, not static seed data. I carved out memory and semiconductors (`AVGO`, `MRVL`, `MU`, `MCHP`) into their own bucket, removed data-center REITs when they stopped fitting my dad's routine, and excluded speculative pre-revenue quantum names from the **AI Infra Core Index** so high-beta swings would not drown out structural trends."
         ]
       },
       {
-        "title": "Building enough infrastructure to keep it useful",
-        "paragraphs": [
-          "I used Python and Streamlit for the application, with SQLAlchemy connecting the data model to SQLite locally and PostgreSQL in hosted use. Scheduled GitHub Actions jobs refresh prices, filings, news, and macro data. The platform grew to track 53 companies across a 33-table model.",
-          "I started with free data sources and kept brokerage connections and trade execution outside the scope. The purpose was to help someone research and form a view. Explainable scoring, peer comparisons, and historical backtests fit that purpose better than an opaque recommendation.",
-          "I also explored return-prediction models. Their results were not strong enough to justify putting them into the product, so they stayed offline. A narrower historical downside screen proved more useful, with its limitations kept explicit. Building a model did not make it a feature the user needed."
+        "title": "Backtesting the score and killing my own predictor",
+        "blocks": [
+          "Before trusting any ranking change, I built `backtest_scores.py` to simulate historical scores across 5-, 20-, and 60-day forward windows, spacing signals five trading days apart per ticker so overlapping alerts could not inflate results. Another pipeline maps cross-stock catalysts, like how Nvidia earnings move adjacent infrastructure names.",
+          "I then tried training a random forest to predict 20-session outperformance against `QQQ`. Across 14,010 company-days, four date-ordered runs averaged **0.575 AUC**, and top-five daily hit rates fell to **36.4%** in the newest window. It was not good enough to put in front of a user, so I kept return prediction offline.",
+          "Flipping the question to downside risk worked much better. On a 10-year backfill, a simple cutoff (annualized 20-day volatility at or below 35%) avoided a 10% drawdown over the next 20 sessions **80.6% to 89.0%** of the time across four windows, beating a shallow decision tree at similar coverage.",
+          {
+            kind: "callout",
+            text: "Watchlists tags qualifying rows as `Lower observed risk` and abstains everywhere else. Knowing when not to score a stock mattered more than forcing every ticker into a prediction."
+          }
         ]
       },
       {
-        "title": "The dashboard still needed a translator",
-        "paragraphs": [
-          "As Argus became more capable, my dad still had to interpret the metrics and connect the evidence himself. More information had not automatically made the research easier to understand. That became the starting point for Argus Friend Brief.",
-          "The companion uses a local Gemma model to turn a company’s research evidence into plain-language briefs. It works from a bounded set of evidence, and factual claims have to point back to that evidence. Citation checks and a limited repair step help keep an explanation tied to what the system actually knows.",
-          "I made the public demo from a sanitized snapshot, with saved examples that people can inspect. Fresh generation runs locally. That let me share the idea without exposing personal research notes or making the demo depend on an always-running model server."
+        "title": "Fixing what daily use exposed",
+        "blocks": [
+          "A company can sit in multiple theme watchlists, and I originally stored `watch_status` on each membership row. Two lists could disagree about a decision the app treated as company-wide. Moving validation, synchronization, and history behind a single write path stopped contradictory edits before they hit the database.",
+          "Checking that fix forced an uncomfortable look at the test suite. One Company Detail test silently swallowed render exceptions, while other tests just searched Python files for expected strings. I replaced them with behavior tests across real user flows (`589` passing locally, backed by PostgreSQL in CI), which immediately caught an import-time page render that local test ordering had masked.",
+          "On the interface side, every Company Detail page pairs charts, filings, and peer multiples with **bull and bear theses**, a 1-to-5 conviction score, and an automatic flag whenever a thesis goes untouched for more than 90 days. A good research tool should remind you what you believed three months ago, not just what the stock closed at yesterday."
         ]
       },
       {
-        "title": "A project that keeps coming back to its user",
-        "paragraphs": [
-          "The most useful outcome is that my dad comes back to Argus every day and continues to tell me what would help. The application has grown from a family request into a maintained research workflow, and the feedback has shaped both the data platform and the AI companion.",
-          "I developed it with coding agents, directing product scope, architecture, review, and verification. Over time, the difficult part became choosing which complexity was worth keeping. A new model, dataset, or page only helped if it made the next research decision clearer."
+        "title": "Answering ad-hoc questions without bloating the app",
+        "blocks": [
+          "Not every research question deserves a permanent Streamlit page. To support one-off cross-table dives, I wired a read-only Supabase MCP server and three repo skills (`argus-opportunity-scan`, `argus-company-deep-dive`, and `argus-candidate-compare`) directly to the warehouse with freshness checks and strict read-only query limits.",
+          "As a later side project, I also built [Argus Friend Brief](https://github.com/apurva0510/argus-friend-brief) ([live demo](https://argus-friend-brief.streamlit.app/)), running **Gemma 3 4B** locally through Ollama on a sanitized snapshot to summarize filings and metrics with strict citation-ID checks. Still, the core of Argus remains the eight-page warehouse and scoring workflow my dad opens every morning, continuously reshaped by what he asks to look at next."
         ]
       }
     ]
@@ -271,51 +512,68 @@ export const caseStudies: Record<string, CaseStudy> = {
   "spartahack-platform": {
     projectDate: "2026-08-05",
     published: "2026-10-29",
-    "headline": "Building a home for SpartaHack, before and during the event",
-    "subtitle": "A hackathon website grew into the platform connecting the participant experience with the team organizing it.",
-    "role": "SpartaHack Co-Director",
+    "headline": "What happens after you hit Apply to SpartaHack?",
+    "subtitle": "School-domain edge cases, a 1.38 GB read spike, preview deploys that needed guardrails, and the state machine behind a multi-event hackathon.",
     "opening": [
-      "As a SpartaHack Co-Director, I work across Tech, Marketing, and Logistics. Building the platform put those responsibilities in the same place: the website had to give students a reason to attend, help them apply, and support the organizers preparing the event.",
-      "I built the public site and the participant and organizer workspaces around that full journey. The flagship hackathon was the starting point, but the organization also needed a home for events throughout the year."
+      "One early rule in our signup form looked obvious: ask for a school email and verify that it ends in `.edu`. That works right up until a real student from Toronto, Waterloo, or an international high school tries to register. Replacing that check with **3,543** verified school domains from Hipo and MLH (plus explicit exceptions) got me thinking about how many hidden assumptions sat between a student and event day.",
+      "As Co-Director across Tech, Marketing, and Logistics, I led product direction and engineered the [SpartaHack platform](https://spartahack.com) on Next.js 16 and Convex with AI-assisted implementation. The goal was one system that connects the pixel-art public site and its hidden achievements to applications, check-in, judging, Discord helpdesk, and organizer operations."
+    ],
+    stats: [
+      { label: "Verified school domains", value: "3,543" },
+      { label: "Automated tests", value: "747" },
+      { label: "Core discoveries", value: "12" }
     ],
     "chapters": [
       {
-        "title": "Give people a reason to explore",
-        "paragraphs": [
-          "The public site uses a pixel-art identity, hidden discoveries, and achievements. I wanted the website to feel connected to the experience of SpartaHack, with things to find before someone ever reaches an application form.",
-          "That exploration carries into the signed-in experience through achievements and a coin wallet. The participant dashboard then brings together the more practical parts: an application, RSVP, event information, announcements, and a QR credential for check-in. The playful layer and the operational layer belong to the same experience."
+        "title": "Follow one application from draft to QR badge",
+        "blocks": [
+          "An application is a state machine, not a one-shot form. Students autosave drafts, review everything before submitting, and may be sent back for revisions with a hard seven-day (or January 30) deadline. Resubmitting preserves their original application round (`early` or `regular`), because that round determines their RSVP deadline after acceptance.",
+          {
+            kind: "flow",
+            caption: "How Convex enforces each stage of the participant lifecycle",
+            steps: [
+              { title: "Draft & review", detail: "Autosaved edits with verified school-domain and rate-limited OTP checks." },
+              { title: "Round-locked RSVP", detail: "Revisions keep the original round, gating acceptance and Discord invites." },
+              { title: "Door credential", detail: "Opaque QR badge + SH-ID checked against event entrance cutoffs." }
+            ]
+          },
+          "Every transition is re-verified inside Convex mutations rather than trusting the browser. Even if an applicant submits from an old tab left open past a cutoff, the backend checks their round, deadline, and organizer status before writing anything. The same server gates lock project workspaces until hacking opens and require physical check-in before final submission."
         ]
       },
       {
-        "title": "Follow the participant all the way through",
-        "paragraphs": [
-          "An application is the beginning of a longer relationship with the event. Applicants need to save progress, review what they have entered, and return without losing edits. Later, participants need teams, project submissions, schedules, and a straightforward way to check in.",
-          "Working on that journey exposed assumptions that looked reasonable in code but failed for real people. A .edu-only signup rule excluded legitimate students at schools using other domains. I expanded the school-domain approach and reviewed exceptions against official school information. Similarly, normalizing profile links and explaining invalid fields made the form more forgiving without changing its requirements.",
-          "Those details mattered because a student should be concentrating on their application, not figuring out which format a field silently expects. Saved drafts, clear errors, and a complete review step became part of the core experience."
+        "title": "One account, multiple events, and a preview deploy trap",
+        "blocks": [
+          "Running Hacktoberfest x SpartaHack and Spartalytics alongside the flagship forced a clean split between **account-global records** and **event-scoped records**. Your login, 12-core achievement collection, and SpartaCoin wallet follow you across events, while applications, teams, check-in, and department-scoped staff access (`Operations`, `Tech`, `Logistics`, `Marketing`, `Finance`) stay isolated per event.",
+          {
+            kind: "table",
+            caption: "Separating shared identity from event-specific operations",
+            columns: ["Scope", "Owned records", "Guardrail"],
+            rows: [
+              ["Account-global", "Auth, achievements, SpartaCoin wallet, opt-outs", "Organizers never earn attendee discovery coins"],
+              ["Event-scoped", "Applications, RSVP deadlines, teams, check-in", "Department leads invite only their own team"],
+              ["CI / Preview", "Branch Convex backend paired to Vercel preview", "CI rejects any preview key without `preview:`"]
+            ]
+          },
+          "That CI rule came out of a nasty surprise during multi-event testing. Convex's `--preview-name` flag silently pushed branch functions straight onto our shared `dev/spartahack` backend because CI had been handed a development deploy key instead of a preview key. Now CI fails immediately unless the secret begins with `preview:`, isolating each branch preview to its own backend and keeping production keys completely out of frontend bundles."
         ]
       },
       {
-        "title": "Build the organizer’s side of the same event",
-        "paragraphs": [
-          "Behind the public site, the team needs application review, announcements, schedules, check-in, judging, and staff administration. I structured access around the departments actually doing that work, including Operations, Tech, Logistics, Marketing, and Finance. That lets people work in their area without giving everyone complete administrative control.",
-          "Communication had to connect those workspaces to the channels people use. Organizers can prepare announcements for the public, event attendees, or staff, with web, email, and Discord delivery. The audience and the difference between saving a draft and publishing need to be obvious before an organizer acts.",
-          "Event-day tools have their own rhythm. Check-in should handle a line of attendees without restarting the camera after each scan. Reward transactions should identify the attendee and make the intended action explicit. I designed these flows around the person operating them as well as the person arriving."
+        "title": "The 1.38 GB read spike and the queue at the door",
+        "blocks": [
+          "A November database snapshot showed **1.38 GB** of I/O, **95%** of it reads. Tracing it back exposed repeated whole-table scans inside an agent-assisted contact cleanup script. That established a strict rule for batch tools: match records once, then run targeted, indexed rechecks.",
+          "Broadcast announcements go through durable **Resend** and **React Email** jobs rather than firing a thousand requests inside one HTTP call. A contact-sync queue deduplicates batches, retries transient failures, recovers stuck jobs, and guards local unsubscribes so a resync never silently re-subscribes someone who opted out. On Discord, our EventDesk bot skips LLM guesswork entirely and answers mentor requests and `12` STEM/Wells room lookups from deterministic published schedule data.",
+          "Event-day tools follow the rhythm of a physical line. Check-in keeps the volunteer's camera live and suppresses duplicate reads of the same QR code so a line keeps moving. SpartaCoin rewards work the opposite way: scanning selects the attendee, and staff must explicitly confirm the amount and reason against an atomic ledger capped at 60 claims per minute so double clicks or post-disqualification edits cannot mint extra coins.",
+          {
+            kind: "callout",
+            text: "Even the pixel-art easter eggs share these guards: locked achievement clues live server-side so guests cannot read spoilers out of the client bundle, while public exploration still ties straight into the real account wallet."
+          }
         ]
       },
       {
-        "title": "One organization, more than one event",
-        "paragraphs": [
-          "Hacktoberfest made the broader platform need concrete. It needed its own campaign page and event operations while still belonging to SpartaHack. I kept accounts, achievements, and the wallet global, with applications, projects, check-in, and permissions tied to each event.",
-          "That allows the flagship to keep its identity at the main site while other events have their own entry points. A person can have an account without automatically being enrolled everywhere, and organizers can work within the event they are running.",
-          "The application uses Next.js and Convex, with Convex supporting realtime data and scheduled work. Keeping event scope in the backend means that the separation applies to operations as well as the screens people see."
-        ]
-      },
-      {
-        "title": "Building for the team that comes next",
-        "paragraphs": [
-          "The platform is live, and the public and organizer experience has extended beyond the flagship to Hacktoberfest. SpartaHack 12 is still ahead, so event-day rehearsal remains part of the work; a published website is one milestone in running the event.",
-          "I also maintain documentation for architecture, access, deployment, and operations. A student organization changes hands. The platform needs to be understandable to the next team, including how to recover when a provider fails or an event setting needs to change.",
-          "This project has put product development next to organizational responsibility. I can work on an application screen and then consider the same decision as someone responsible for the event. That connection is what makes the platform worth building."
+        "title": "Building for the organizers who inherit it",
+        "blocks": [
+          "With **747** passing tests, pinned GitHub Actions commit hashes, and live public and organizer workspaces already proven during Hacktoberfest, the technical foundation is ready ahead of SpartaHack 12's event-day rehearsal.",
+          "Just as important for a student-run event, the repository treats architecture, authorization, and incident runbooks as part of the build so next year's directors can trace every state transition when something breaks on event weekend."
         ]
       }
     ]
@@ -323,59 +581,74 @@ export const caseStudies: Record<string, CaseStudy> = {
   "msu-isa-platform": {
     projectDate: "2026-09-29",
     published: "2026-10-29",
-    "headline": "Building the website and working home for MSU ISA",
-    "subtitle": "Connecting public events with the affiliate organizations, funding requests, and people behind them.",
-    "role": "ISA Director of Technical Affairs",
+    "headline": "The attendance rule that reshaped our student organization’s software",
+    "subtitle": "Row-level locks, multi-layer co-host boundaries, DST-safe digests, and one PostgreSQL platform for MSU ISA.",
     "opening": [
-      "For MSU’s International Students Association, the public website is one part of a much larger set of responsibilities. Students need to discover events. Affiliate organizations need to stay connected with ISA, attend meetings, and apply for support. Staff need to coordinate those activities across different roles.",
-      "As Director of Technical Affairs, I led a platform that brings those needs together. The result is msuisa.org: a public website backed by an invite-only workspace for ISA staff and affiliate representatives."
+      "An early ISA meeting exposed a flaw in the portal I was building. To decide whether a missed meeting should put an affiliate organization's funding on hold, the software first needed to know which affiliates had been expected to attend. Recording who showed up only answered half the question.",
+      "As ISA's Director of Technical Affairs, I led and built [msuisa.org](https://msuisa.org) on Next.js and Supabase PostgreSQL. Students see a fast public site to discover and register for events without creating an account, while ISA staff and affiliate representatives work inside an invite-only portal handling meetings, collaborations, funding, and check-in."
+    ],
+    stats: [
+      { label: "Application tests", value: "443" },
+      { label: "Database test suites", value: "25" },
+      { label: "Browser auth checks", value: "41" }
     ],
     "chapters": [
       {
-        "title": "Start with the people on either side of the website",
-        "paragraphs": [
-          "A student attending an event should be able to find it and register without joining an administrative system. An affiliate representative needs a different view: their organization’s attendance, funding history, and collaboration proposals. Finance and Events staff need the information relevant to their work.",
-          "I built those experiences within one Next.js and Supabase application. The public site handles discovery and registration; the portal connects the records and decisions behind them. Someone signing up for an event becomes an event registration, while permanent portal access comes through an invitation.",
-          "That distinction keeps the public experience simple and gives the organization a more deliberate way to manage responsibility."
+        "title": "Take a snapshot before the meeting starts",
+        "blocks": [
+          "Creating a required meeting now snapshots every currently active affiliate so later membership changes cannot rewrite history. Once the meeting ends, staff get a one-hour grace period to fix mistakes before unrecorded affiliates become audited `ABSENT` rows and automatically flip `ACTIVE` funding eligibility to `ON_HOLD` (while `EXCUSED` absences leave eligibility untouched).",
+          "Fixing an attendance error afterward does not silently unlock funding. An unconflicted ISA Admin has to explicitly reactivate the affiliate with a written reason, giving both Finance and the student organization an audit trail they can actually trace months later."
         ]
       },
       {
-        "title": "Follow an idea from proposal to public event",
-        "paragraphs": [
-          "One of the most useful connections is between affiliate collaboration and event planning. An affiliate can submit a proposal, Events staff can review it, and an approved proposal can become a draft event or link to an existing one.",
-          "I kept collaboration and funding as separate decisions. Agreeing to work together does not automatically approve a budget. Funding has its own application and review process, including revisions, invoices, and payment confirmation. The software needs to preserve those distinctions while still letting staff see how the work connects.",
-          "The handoff to a public event also needs care. A proposal may contain private answers or internal feedback. Creating a draft carries forward the useful event connection without publishing those answers. Staff write the public description and choose when it is ready to go live."
+        "title": "One transaction from proposal to public event",
+        "blocks": [
+          "Affiliate collaboration and funding sit side by side without conflating one approval with the other. Collaborations have their own review; funding routes requests at a **$500** threshold between small and large paths, keeps **Approved amount (USD)** separate from the affiliate's original request, and gives Finance private internal notes that applicants never see.",
+          {
+            kind: "flow",
+            caption: "How an approved affiliate proposal becomes a safe public draft",
+            steps: [
+              { title: "Affiliate proposal", detail: "Organization submits collaboration details and internal answers." },
+              { title: "Events review", detail: "Staff approve or give feedback independently of any funding request." },
+              { title: "Atomic SQL handoff", detail: "Transaction locks, creates/links one draft, and strips private answers." }
+            ]
+          },
+          "Converting an approved proposal into an event draft runs inside a single PostgreSQL RPC. Retrying the request returns the same draft instead of creating duplicates, and only the title copies over so private answers and reviewer feedback never leak onto a public event page."
         ]
       },
       {
-        "title": "Make organizational rules visible in the workflow",
-        "paragraphs": [
-          "Affiliate attendance and funding eligibility are connected in ISA’s operations. That meant the platform needed to record who was expected at a meeting, what attendance was recorded, and whether the outcome affected funding.",
-          "An early meeting exposed a gap: recording an absence was not enough if the system had never recorded the affiliate’s attendance requirement. The fix connected meeting creation to the required organizations and added a grace period for corrections before final absences affected eligibility.",
-          "The broader lesson was about translating an organizational process into software. A rule needs a clear starting point, a person responsible for corrections, and a way to explain the outcome later. Staff also need a deliberate route to restore eligibility when appropriate."
+        "title": "Row locks, soft overflow, and database boundaries",
+        "blocks": [
+          "Event registration taught me to protect both concurrency and existing commitments. Staff can set an optional soft capacity (`1` to `100,000`) where submissions serialize on a row lock in PostgreSQL before counting completed registrations, preventing two simultaneous clicks from claiming the last standard seat. Later signups stay open as `Overflow`, duplicate retries preserve their original slot, and raising or lowering capacity never reclassifies people already on the roster.",
+          {
+            kind: "table",
+            caption: "Permissions enforced across UI, Server Actions, and PostgreSQL",
+            columns: ["Role", "Allowed scope", "Hard boundary"],
+            rows: [
+              ["Public attendee", "Event registration & QR check-in", "Event-scoped record only; never gets portal Auth"],
+              ["Affiliate Co-host", "Assigned event roster & exports", "Cannot cancel event or assign global staff roles"],
+              ["Finance / Events", "Reviews, walk-ins, private Finance notes", "Blocked on any disclosed conflict of interest"],
+              ["System Admin", "Full inherited admin & audit authority", "Requires explicit DB-boundary inheritance checks"]
+            ]
+          },
+          {
+            kind: "callout",
+            text: "Because server service clients bypass Supabase RLS, hiding a button in React wasn't security. When an overly strict SQL check blocked System Admins from confirming payments and creating meetings, the fix had to happen inside the database RPC itself."
+          }
         ]
       },
       {
-        "title": "Leave room for how events actually run",
-        "paragraphs": [
-          "Not every event needs a hard cutoff at capacity. I added a soft threshold that keeps registration open while marking later signups as overflow. Changing that threshold affects future signups rather than rearranging people who have already registered.",
-          "Staff can also reopen registration before an event starts with a new deadline and a recorded reason. These controls acknowledge that plans change. The platform should help the team make an intentional correction rather than force them to work around the system.",
-          "For event-day use, registration ledgers provide search, filters, affiliation context, and exports, while staffed check-in has a more focused roster. Keeping those screens distinct helps each person find what they need for the task in front of them."
+        "title": "Queues that respect daylight saving time and inboxes",
+        "blocks": [
+          "Instead of firing an email blast every time an event toggles live, an outbox schedules at most one **Upcoming events at ISA** digest around noon Eastern (sending full copy for one event or summaries for several, and skipping empty days), tested across daylight saving transitions and duplicate sends. Individual Resend calls share a `4/sec` throttle, and invite/recovery links render a human-confirmation step before exchanging one-time tokens so automated mail scanners cannot burn invitations.",
+          "On event day, walk-in check-in lets staff add attendees right at the door (marking them `Walk-in` or jumping straight to their existing registration without turning them into portal users), with manager-only undo reasons and optional academic-level capture for CSV exports."
         ]
       },
       {
-        "title": "Make it feel like ISA",
-        "paragraphs": [
-          "The public site uses ISA’s green and gold identity, campus imagery, and a responsive layout. I wanted it to feel connected to the student organization it represents. Event information and calls to action need to be clear, with the visual identity supporting them.",
-          "The portal received the same attention to everyday use. I worked through shared form layouts, field alignment, filters, loading states, and empty sections. Consistency mattered across funding, invitations, meetings, and events because staff move between those tasks."
-        ]
-      },
-      {
-        "title": "From a prototype plan to a live platform",
-        "paragraphs": [
-          "The original target was a working prototype by mid-October. The project reached a production release before that target and now lives at msuisa.org, connecting public events, registrations, affiliate operations, and funding workflows.",
-          "The next stage is operational use: more real event content, broader rehearsal with staff roles, and a lasting ownership plan. Launching the software gives ISA a foundation; maintaining it through changing student leadership is part of making that foundation useful.",
-          "For me, the project has been a chance to turn organizational responsibility into a product. The important decisions have been about what people need to do, what information they need to see, and how the next person can continue the work."
+        "title": "Shipped for changing leadership",
+        "blocks": [
+          "Today [msuisa.org](https://msuisa.org) runs on automated CI/CD that applies PostgreSQL migrations before deploying prebuilt Vercel artifacts, backed by **443** application tests, **25** database test suites, and **41** browser authorization checks.",
+          "Building for a student organization means your users turn over every year. The rules that stick are the ones encoded into database constraints, audit logs, and clear workflows rather than tribal knowledge."
         ]
       }
     ]
@@ -383,35 +656,43 @@ export const caseStudies: Record<string, CaseStudy> = {
   "farmx": {
     projectDate: "2024-10-01",
     published: "2026-10-29",
-    "headline": "Building FarmX in a 24-hour hackathon",
-    "subtitle": "Our MHacks sustainability project brought nitrogen prediction, crop-yield comparison, and soil resources into one application.",
-    "role": "Frontend and machine learning · Team project",
+    "headline": "Getting a soil model out of a notebook in 24 hours",
+    "subtitle": "At MHacks 2024, pivoting to Streamlit let us turn two Random Forest models into a live sustainability tool before the clock ran out.",
     "opening": [
-      "At MHacks 2024, our team worked on a farming problem: how to make soil and crop data useful for decisions about fertilizer and yield. Fertilizer overuse has environmental consequences, while cost and access to information can make decisions harder for smaller or first-time farmers.",
-      "We built FarmX, a 24-hour prototype combining nitrogen prediction, crop-yield projection, and farmer resources. I worked on the frontend and machine learning models, developing the Streamlit application and integrating the predictions into the interface."
+      "Fertilizer overuse wastes money and hurts surrounding ecosystems, yet smaller or first-time farmers rarely have quick tools to sanity-check nitrogen or yield tradeoffs. At MHacks 2024, our team had **24 hours** to take soil and crop datasets out of static notebooks and put an interactive prediction tool in front of judges.",
+      "I worked on the machine learning integration and Streamlit frontend, wiring saved `scikit-learn` models straight into a live app that won **Best Sustainability Track**."
+    ],
+    stats: [
+      { label: "Build sprint", value: "24 hrs" },
+      { label: "Random Forest models", value: "2" },
+      { label: "MHacks 2024", value: "Track Winner" }
     ],
     "chapters": [
       {
-        "title": "Turn the idea into something we could finish",
-        "paragraphs": [
-          "The scope centered on a few concrete questions. Given environmental conditions such as temperature, humidity, pH, and rainfall, what nitrogen value does the model predict? How does projected yield change with crop type, moisture, weight, and harvested area?",
-          "Those questions gave the application a structure. Users could enter conditions, inspect predictions, and compare crop and yield information. A resource page linked out to soil-health, fertilizer, and USDA-related material so the experience included a route to further information."
+        "title": "Keep Python close to the page",
+        "blocks": [
+          "We started by testing a KivyMD app before realizing we were wasting precious hackathon hours maintaining a separate UI layer. Since all of our Pandas, NumPy, and `scikit-learn` pipelines already lived in Python, pivoting to **Streamlit** let us wire `pickle`-cached Random Forest models directly to interactive sliders and forms.",
+          {
+            kind: "flow",
+            caption: "Two prediction paths inside the Streamlit app",
+            steps: [
+              { title: "Nitrogen model", detail: "Takes temperature, humidity, soil pH, and rainfall to estimate optimal N." },
+              { title: "Yield projection", detail: "Compares output from crop type, weight, moisture, and harvested area." },
+              { title: "Context & links", detail: "Pairs scatter and actual-vs-predicted plots with USDA soil resources." }
+            ]
+          },
+          "For yield projection, we built a custom crop-moisture dataset alongside public NPK/soil data so visitors could compare how changing moisture or acreage shifted expected output right at the demo table."
         ]
       },
       {
-        "title": "Change tools when the workflow calls for it",
-        "paragraphs": [
-          "We initially explored a KivyMD direction and shifted to Streamlit. With the data and model work already in Python, Streamlit provided a direct way to bring the predictions into an interactive application within the deadline.",
-          "I worked on making that interface and the ML models function together. Random Forest models supported the prediction tasks, with saved models reused in the Streamlit workflow. Scatterplots, correlation matrices, and actual-versus-predicted views helped us inspect the data and outputs.",
-          "The time constraint made tool choice practical. We were learning several parts of the stack as we went, and the project needed a working path from input to result."
-        ]
-      },
-      {
-        "title": "What we took away from MHacks",
-        "paragraphs": [
-          "FarmX won Best Sustainability Track at MHacks 2024. We finished with a working prototype that connected an agricultural problem to a model and an interface, rather than leaving it at a prediction notebook.",
-          "The prototype was not a field-validated farming system. Ideas such as phosphorus and potassium prediction, geographical soil data, and sensor inputs would require more data and evaluation. Within the hackathon, the achievement was getting a focused version working and making its purpose understandable.",
-          "The project gave me early experience working across frontend development and model integration under a deadline. It also connected sustainability to the kind of technical work I enjoy: turning data into something a person can interact with."
+        "title": "Give hackathon numbers honest context",
+        "blocks": [
+          "Rather than hiding behind single-number outputs, we surfaced scatterplots and actual-versus-predicted charts alongside links to USDA and soil-health guides so users could inspect model spread directly.",
+          {
+            kind: "callout",
+            text: "A 24-hour prototype built on benchmark datasets is great for exploring sensitivity, not for prescribing real-world fertilizer without field validation, geographic soil maps, or sensor inputs."
+          },
+          "Winning Best Sustainability Track proved how much value comes from choosing a stack that gets working ML out of a notebook fast. I later followed up with dependency maintenance (upgrading Pillow and Streamlit and adding `6` rendering/smoke checks) to keep the [live demo](https://farmxneo.streamlit.app) healthy."
         ]
       }
     ]
@@ -420,111 +701,141 @@ export const caseStudies: Record<string, CaseStudy> = {
     projectDate: "2025-04-22",
     published: "2026-10-29",
     updated: "2026-11-05",
-    "headline": "Learning service boundaries through a food marketplace",
-    "subtitle": "A Flask backend project connecting authentication, products, search, orders, and logging with Docker.",
-    "role": "Backend development",
+    "headline": "Learning service boundaries through a five-service marketplace",
+    "subtitle": "Five Flask containers, three SQLite databases, JWT checks, and why localhost lies inside Docker Compose.",
     "opening": [
-    "Micro Foods Market started as a CSE 380 backend project: build the services behind a small grocery marketplace and make them work together. There was no storefront to hide behind. The experience of the application lived in its requests, responses, and the state each service owned.",
-    "I built five Flask services for users, products, search, orders, and logs, connected through Docker Compose. The most useful part of the project was following a simple action, such as finding a product, through all the services needed to answer it."
-],
+      "Micro Foods Market started as a CSE 380 backend assignment with no frontend to hide behind. The entire product lived inside HTTP requests, response contracts, and whichever service owned which piece of state.",
+      "I built **five Flask microservices** connected through Docker Compose: `user`, `products`, `search`, `orders`, and `logs`. Tracing a single customer action from start to finish made distributed boundaries concrete in a way a monolith never did."
+    ],
+    stats: [
+      { label: "Flask services", value: "5" },
+      { label: "SQLite stores", value: "3" },
+      { label: "Orchestration", value: "Docker Compose" }
+    ],
     "chapters": [
-    {
-        "title": "Five services, one marketplace",
-        "paragraphs": [
-            "The responsibilities were familiar: users register and log in, employees maintain products, customers search the catalog, and orders calculate a purchase total. A separate logging service records actions. Splitting those responsibilities meant deciding what each service could answer itself and what it had to ask another service.",
-            "The user, product, and log services had SQLite persistence. Search and orders composed information from the other services instead of maintaining another copy of the catalog. That distinction mattered: five services did not mean five independent databases containing the same information."
+      {
+        "title": "Five services, three databases",
+        "blocks": [
+          "Splitting responsibilities meant deciding which services owned persistent state and which ones only composed answers from neighbors. Giving `search` and `orders` their own duplicate product tables would defeat the point of separating services.",
+          {
+            kind: "table",
+            caption: "Ownership and persistence across the five Flask services",
+            columns: ["Service", "Responsibility", "Persistence"],
+            rows: [
+              ["`user`", "Registration, login, JWT verification", "SQLite"],
+              ["`products`", "Catalog CRUD and pricing (employee-gated)", "SQLite"],
+              ["`logs`", "Action audit trail and last-modified lookups", "SQLite"],
+              ["`search`", "Catalog queries enriched with mod history", "Stateless (composes HTTP)"],
+              ["`orders`", "Cart validation and total price calculation", "Stateless (composes HTTP)"]
+            ]
+          }
         ]
-    },
-    {
-        "title": "Follow a search from start to finish",
-        "paragraphs": [
-            "A product search first takes the JWT from the request and asks the user service to verify it. It then sends the product name or category to the product service. The returned list is only part of the answer.",
-            "For each product, search asks the logging service for the last modification information and adds that to the result. It also records the search action. One endpoint therefore brings together identity, catalog data, and activity history.",
-            "That made response formats part of the work. Search had to unwrap the product list returned by another service and return the fields its own caller expected. If product lookup or modification lookup failed, it needed to return the expected failure response rather than continue with an incomplete result."
+      },
+      {
+        "title": "Follow one search and one order across the wire",
+        "blocks": [
+          "Every request stitches multiple services together. When a customer searches for an item, `search` cannot answer alone; it fans out across three neighbors before replying.",
+          {
+            kind: "flow",
+            caption: "How a single search request fans out across containers",
+            steps: [
+              { title: "1. Verify JWT", detail: "`search` asks `user` to validate the caller token." },
+              { title: "2. Query catalog", detail: "Fetches matching items from `products` by name or category." },
+              { title: "3. Enrich & log", detail: "Pulls last-modified history from `logs` and records the search." }
+            ]
+          },
+          "Ordering exposes even tighter integration details. The `/order` endpoint verifies the caller, parses a JSON-encoded item list stored inside a form-data field (rather than a raw JSON request body), fetches live prices from `products`, logs the purchase, and returns the total formatted to two decimal places.",
+          "Identity and permission also stay distinct: holding a valid JWT from `user` proves who you are, while creating or editing catalog rows requires an employee role check."
         ]
-    },
-    {
-        "title": "An order is more than multiplying two numbers",
-        "paragraphs": [
-            "The ordering endpoint verifies the caller, reads a JSON-encoded order list from form data, and checks that there is something to process. It looks up each requested product through the product service, reads its current price, and accumulates the cost across quantities.",
-            "The request format was a concrete integration detail: the order field contains a JSON string, rather than the entire HTTP body being a JSON document. Matching that contract matters even when the underlying list of products looks the same.",
-            "After calculating the total, the service records the order event and returns the cost formatted to two decimal places. This is the implemented pricing workflow; it is not a payment processor, stock-reservation system, or completed retail checkout."
+      },
+      {
+        "title": "Why localhost lies inside Docker Compose",
+        "blocks": [
+          "Running five containers on a shared Compose network makes internal vs. external addressing impossible to ignore. Inside the network, `search` calls `http://products` or `http://user` by service name; pointing at `localhost` only loops back into the same container. Exposed host ports exist strictly for external callers and test scripts.",
+          "Adding reset endpoints let request-driven tests seed users, create products, search, place orders, and inspect logs from a clean baseline on every run.",
+          {
+            kind: "callout",
+            text: "Every service boundary adds another response shape to unwrap, another network dependency, and another partial-failure path to guard against. That lesson carried straight into later multi-role platforms."
+          }
         ]
-    },
-    {
-        "title": "Identity and permission had different jobs",
-        "paragraphs": [
-            "Logging in produces a JWT that accompanies later requests. Other services use the user service’s verification endpoint to identify the caller, keeping identity part of the workflow even when the request arrives somewhere other than login.",
-            "Product creation and editing are employee operations. A valid identity alone does not mean the caller should be able to change the catalog. Working with both checks helped make the distinction between authentication and permission concrete."
-        ]
-    },
-    {
-        "title": "Make the connections explicit",
-        "paragraphs": [
-            "Docker Compose runs the services on a shared network. A container calls another service by its Compose name, such as user or products, rather than treating its own localhost as the rest of the application. The externally exposed service ports and the internal addresses serve different purposes.",
-            "The project also included reset endpoints and request-based test cases, giving the backend a way to return to a known state between checks. That was useful for following sequences such as creating users, adding products, searching, ordering, and inspecting the resulting logs.",
-            "The result was a containerized coursework backend, not a live marketplace. What stayed with me was the cost of crossing a service boundary: each call adds a dependency on another response, another format, and another possible failure. It gave me a practical reference point for later systems where those boundaries had to support real organizational work."
-        ]
-    }
-]
+      }
+    ]
   },
   "celebrity-face-recognition": {
     projectDate: "2025-12-08",
     published: "2026-10-29",
     updated: "2026-11-05",
     "headline": "Learning to look beyond a classifier’s accuracy",
-    "subtitle": "Fine-tuning AlexNet to recognize 17 celebrity classes, then examining where it struggled.",
-    "role": "Computer vision and model evaluation",
+    "subtitle": "Fine-tuning AlexNet across 1,700 celebrity photos, 10-fold validation spread, and keeping claims tied to the saved code.",
     "opening": [
-    "In this project, I wanted to see how far a pretrained image model could get on a much narrower task: choosing among 17 celebrity identities. The dataset had 1,700 images, and I adapted AlexNet in PyTorch rather than training an image representation from scratch.",
-    "The saved run finished at 57.35% average accuracy. That left plenty of mistakes to examine, which made evaluation as much a part of the project as training. A falling loss was encouraging, but it did not answer how consistently the model could recognize held-out images."
-],
+      "How far does a pretrained ImageNet model get when you ask it to tell **17** celebrity identities apart across only **1,700** photos? For CSE 402, I fine-tuned **AlexNet** in PyTorch instead of training a vision backbone from scratch.",
+      "The saved run averaged **57.35%** accuracy. With nearly half of held-out predictions missing the mark, inspecting the variance across splits and reading what the saved notebook actually executed mattered just as much as training the network."
+    ],
+    stats: [
+      { label: "Celebrity classes", value: "17" },
+      { label: "Total dataset", value: "1,700 images" },
+      { label: "10-fold mean accuracy", value: "57.35%" }
+    ],
     "chapters": [
-    {
-        "title": "Give AlexNet a different final question",
-        "paragraphs": [
-            "I loaded AlexNet with pretrained ImageNet weights and replaced its final classification layer with a 17-output layer. The earlier network supplied a starting representation; the last layer now had to choose among the identities in this dataset.",
-            "Images were loaded from class folders using ImageFolder, resized to 224 by 224 pixels, converted to tensors, and normalized with the ImageNet channel statistics. Keeping that input pipeline consistent let the training code work with the pretrained model’s expected format.",
-            "The notebook uses Adam with a learning rate of 0.0001, cross-entropy loss, batches of 16, and three training epochs per fold. The optimizer receives all model parameters, so the saved implementation fine-tunes the network rather than training only the replacement layer."
+      {
+        "title": "Give AlexNet a 17-way question",
+        "blocks": [
+          "I loaded AlexNet with pretrained ImageNet weights and swapped its final linear head for a 17-output classifier. Rather than freezing the early layers, the `Adam` optimizer (`lr = 0.0001`, batch size `16`, cross-entropy loss, `3` epochs per fold) updates all parameters so the representation adapts to faces.",
+          {
+            kind: "flow",
+            caption: "Per-fold transfer-learning and evaluation loop",
+            steps: [
+              { title: "Preprocess", detail: "Resize to 224 × 224 and normalize with ImageNet channel statistics." },
+              { title: "Fine-tune", detail: "Reset a fresh pretrained AlexNet per fold and train all weights for 3 epochs." },
+              { title: "Evaluate", detail: "Run `eval()` without gradients on 170 held-out images and log confusion." }
+            ]
+          }
         ]
-    },
-    {
-        "title": "Run the experiment across ten splits",
-        "paragraphs": [
-            "I used shuffled 10-fold cross-validation with a fixed split seed. Each fold holds out 170 images and trains on the remaining 1,530. A fresh pretrained model is created for every fold, so training from one split does not carry into the next.",
-            "The notebook labels its final output as LOOCV, but the code implements KFold with ten splits. Leave-one-out would hold out one sample at a time. The folds are also not explicitly stratified, so the code does not guarantee exactly ten held-out images for every identity.",
-            "After training, the model switches into evaluation mode and predicts the held-out images without calculating gradients. I collected both fold accuracy and the true and predicted labels across folds, allowing the overall result and the confusion matrix to come from the same evaluation process."
+      },
+      {
+        "title": "Why one split would have lied",
+        "blocks": [
+          "Using shuffled 10-fold cross-validation (`KFold` with a fixed seed) trained each fold on `1,530` images and tested on `170`, collecting predictions across every fold into one confusion matrix.",
+          {
+            kind: "table",
+            caption: "Saved 10-fold run metrics vs. single-fold training fit",
+            columns: ["Measure", "Observed result"],
+            rows: [
+              ["10-fold mean accuracy", "**57.35%**"],
+              ["Fold accuracy spread", "50.6% to 63.5%"],
+              ["Fold 1 train loss", "2.31 -> 0.68 over 3 epochs"],
+              ["Fold 1 held-out accuracy", "58.2%"]
+            ]
+          },
+          "A single lucky split (`63.5%`) would have made the model look noticeably stronger than the full `50.6%` to `63.5%` spread, while Fold 1's falling training loss showed how quickly a fine-tuned network memorizes small classes without lifting generalization equally."
         ]
-    },
-    {
-        "title": "The average hid a noticeable spread",
-        "paragraphs": [
-            "The ten saved fold accuracies range from about 50.6% to 63.5%, with a mean of 57.35%. That spread was a useful reminder that a single favorable split would have told a more flattering story than the full run.",
-            "Training loss decreased within each fold. In the first, it fell from roughly 2.31 to 0.68 over three epochs, while held-out accuracy was about 58.2%. Those numbers describe different things: improving fit on training images did not make the unseen examples equally easy.",
-            "The final confusion matrix groups predictions by their true and predicted identity. It gives a way to inspect whether errors cluster around particular distinctions instead of treating every wrong answer as interchangeable. It does not, by itself, establish whether lighting, pose, or another visual feature caused a mistake."
+      },
+      {
+        "title": "Keep the report tied to the executable notebook",
+        "blocks": [
+          "Inspecting the repository closely surfaced two important boundaries: the notebook's print statement labels the run `LOOCV` even though the code executes 10-fold `KFold` without explicit stratification, and while the README discusses random flips, rotations, and color jitter, the saved executable notebook only runs resize, tensor conversion, and normalization.",
+          {
+            kind: "callout",
+            text: "This is a closed-set 17-class classifier, not a general face-verification system. Keeping the documented claims tied to what the saved code actually ran mattered as much as the confusion matrix."
+          }
         ]
-    },
-    {
-        "title": "Keep the reported result tied to the saved run",
-        "paragraphs": [
-            "The repository README describes augmentation experiments with flips, rotations, and color jitter. The executable notebook retained in the repository uses resize, tensor conversion, and normalization without those random augmentations. I would not attribute the saved 57.35% result to an augmented training run without its corresponding experiment record.",
-            "AlexNet’s existing dropout layers remain part of the model, but the notebook does not isolate their effect through a comparison. It also saves the weights from the last fold, rather than showing a separate final model retrained on the entire dataset. The cross-validation score and that saved checkpoint therefore have different roles."
-        ]
-    },
-    {
-        "title": "What I took from it",
-        "paragraphs": [
-            "This is a closed-set image-classification experiment. It chooses among the 17 identities it was trained to recognize; it does not establish performance on new identities or provide a general identity-verification system.",
-            "The project gave me a complete training and evaluation loop to inspect: preprocessing, model adaptation, repeated fitting, held-out predictions, and error analysis. The part worth carrying forward was learning to describe the result that the experiment actually supports, including where the documentation and saved code need to be more precise."
-        ]
-    }
-]
+      }
+    ]
   }
 };
 
 export function getReadingMinutes(study: CaseStudy): number {
-  const text = [...study.opening, ...study.chapters.flatMap((chapter) => chapter.paragraphs)].join(" ");
-  return Math.max(1, Math.ceil(text.split(/\s+/).length / 220));
+  const blocks = [...study.opening, ...study.chapters.flatMap((chapter) => "blocks" in chapter ? chapter.blocks : chapter.paragraphs)];
+  const text = blocks.map((block) => {
+    if (typeof block === "string") return block.replace(/\[([^\]]+)\]\([^)]+\)/g, "$1");
+    switch (block.kind) {
+      case "callout": return block.text;
+      case "code": return block.caption;
+      case "flow": return [block.caption, ...block.steps.map(({ title, detail }) => `${title} ${detail}`)].join(" ");
+      case "table": return [block.caption, ...block.columns, ...block.rows.flat()].join(" ");
+    }
+  }).join(" ");
+  return Math.max(1, Math.ceil(text.trim().split(/\s+/).length / 220));
 }
 
 export function formatStudyDate(date: string): string {

@@ -1,5 +1,7 @@
 ---
 import { Image } from "astro:assets";
+import ArticleContent from "../../components/ArticleContent.astro";
+import ArticleInline from "../../components/ArticleInline.astro";
 import YouTubeVideo from "../../components/YouTubeVideo.astro";
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import { projects, archivedProjects, profile } from "../../data/portfolio";
@@ -13,6 +15,7 @@ const study = caseStudies[project.slug];
 const headline = study.headline;
 const subtitle = study.subtitle;
 const readingMinutes = getReadingMinutes(study);
+const date = study.projectDate ?? study.published;
 const related = projects.filter((item) => item.slug !== project.slug).slice(0, 3);
 const url = new URL(`/projects/${project.slug}/`, Astro.site).href;
 const structuredData = [{
@@ -24,7 +27,7 @@ const structuredData = [{
   description: subtitle,
   url,
   mainEntityOfPage: url,
-  image: new URL(project.image, Astro.site).href,
+  ...(project.image ? { image: new URL(project.image, Astro.site).href } : {}),
   author: { "@type": "Person", "@id": "https://apaggarwal.com/#person", name: profile.name, url: "https://apaggarwal.com/" }
 }];
 ---
@@ -33,65 +36,89 @@ const structuredData = [{
     <article>
       <header class="article-header">
         <a class="article-back" href="/projects/">← All case studies</a>
-        <p class="article-kicker">Behind the build · {project.title}</p>
+        <p class="article-kicker">{project.title}</p>
         <h1>{headline}</h1>
         <p class="article-subtitle">{subtitle}</p>
         <div class="article-author">
-          <a href="/#about" tabindex="-1" aria-hidden="true"><Image src="/images/avatar.jpeg" alt="" width={44} height={44} /></a>
-          <div><a class="author-name" href="/#about">{profile.name}</a><p>{study.projectDate ? <><time datetime={study.projectDate}>{formatStudyDate(study.projectDate)}</time></> : <time datetime={study.published}>{formatStudyDate(study.published)}</time>}{study.updated && <> · Updated <time datetime={study.updated}>{formatStudyDate(study.updated)}</time></>} <span aria-hidden="true">·</span> {readingMinutes} min read <span aria-hidden="true">·</span> {study.role}</p></div>
+          <Image src="/images/avatar.jpeg" alt="" width={40} height={40} />
+          <div>
+            <a class="author-name" href="/#about">{profile.name}</a>
+            <p><time datetime={date}>{formatStudyDate(date)}</time> <span aria-hidden="true">·</span> {readingMinutes} min read</p>
+          </div>
         </div>
       </header>
-      <figure class="article-cover">
+      <div class="reading-copy article-opening">
+        {study.opening.map((paragraph) => <p><ArticleInline text={paragraph} /></p>)}
+      </div>
+      {project.image && <figure class="article-cover">
         <Image src={project.image} alt={project.imageAlt ?? `${project.title} project preview`} width={1200} height={750} loading="eager" decoding="async" />
-        <figcaption>{project.imageCaption ?? `${project.title} · ${project.tags.slice(0, 3).join(" / ")}`}</figcaption>
-      </figure>
-      <div class="article-body">
-        {study.opening.map((paragraph) => <p>{paragraph}</p>)}
+        {project.imageCaption && <figcaption>{project.imageCaption}</figcaption>}
+      </figure>}
+      {study.stats?.length && (
+        <dl class="article-stats" aria-label="Project at a glance">
+          {study.stats.map(({ label, value }) => <div><dt>{label}</dt><dd>{value}</dd></div>)}
+        </dl>
+      )}
+      <div class="reading-copy article-body">
+        {study.video && <section aria-labelledby="project-video-title">
+          <h2 id="project-video-title">{study.video.title}</h2>
+          <figure class="project-video">
+            <YouTubeVideo videoId={study.video.youtubeId} title={study.video.title} />
+            <figcaption>{study.video.caption}</figcaption>
+          </figure>
+        </section>}
         {study.videoId && <section aria-labelledby="gameplay-title"><h2 id="gameplay-title">See the game in action</h2><YouTubeVideo videoId={study.videoId} title={`${project.title} gameplay walkthrough`} /></section>}
         {study.chapters.map((chapter) => (
-          <section><h2>{chapter.title}</h2>{chapter.paragraphs.map((paragraph) => <p>{paragraph}</p>)}</section>
+          <section>
+            <h2>{chapter.title}</h2>
+            {("blocks" in chapter ? chapter.blocks : chapter.paragraphs).map((block) => <ArticleContent block={block} />)}
+          </section>
         ))}
-        <div class="article-end" aria-hidden="true">• &nbsp; • &nbsp; •</div>
-        {project.links?.length && <section class="article-resources" aria-labelledby="resources-title"><h2 id="resources-title">Explore {project.title}</h2><ul>{(project.links ?? []).map((link) => <li><a href={link.href} target="_blank" rel="noopener">{link.label} ↗</a></li>)}</ul></section>}
-        <div class="article-topics"><ul aria-label="Topics">{project.tags.map((tag) => <li>{tag}</li>)}</ul></div>
-        <aside class="author-note" aria-label="About the author"><Image src="/images/avatar.jpeg" alt="" width={56} height={56} /><div><p class="author-note-name">Written by <a href="/#about">{profile.name}</a></p><p>{project.slug === "spartys-boots" ? "I build software and data products. Computer Science + Business at Michigan State." : "I build data products, full-stack platforms, and applied AI tools. Computer Science + Business at Michigan State."}</p><a href="/#contact">Get in touch →</a></div></aside>
       </div>
+      <footer class="article-footer">
+        {project.links?.length && <section class="article-resources" aria-labelledby="resources-title">
+          <h2 id="resources-title">Project links</h2>
+          <ul>{project.links.map((link) => <li><a href={link.href} target="_blank" rel="noopener">{link.label} ↗</a></li>)}</ul>
+        </section>}
+        <ul class="article-topics" aria-label="Topics">{project.tags.map((tag) => <li>{tag}</li>)}</ul>
+      </footer>
     </article>
     <section class="more-stories" aria-labelledby="more-stories-title"><h2 id="more-stories-title">More behind the build</h2><div>{related.map((item) => <a class="story-card" href={`/projects/${item.slug}/`}><Image src={item.image} alt="" width={280} height={175} loading="lazy" /><p>{item.title}</p><h3>{caseStudies[item.slug].headline}</h3><span>Read the story →</span></a>)}</div></section>
     <footer class="journal-footer"><a href="/#projects">← Back to the portfolio</a><span>© 2026 {profile.name}</span></footer>
   </main>
 </BaseLayout>
 <style>
-  .journal-page { --reading-width: 680px; overflow: visible; padding: 4.5rem 0 2rem; }
-  .article-header { width: min(820px, calc(100% - 48px)); margin: 0 auto; }
-  .article-back { display: inline-block; margin-bottom: 3rem; color: var(--text-secondary); font-size: .85rem; }
-  .article-kicker { color: var(--accent-primary); font-size: .78rem; font-weight: 550; letter-spacing: .04em; margin-bottom: 1.15rem; }
-  h1 { font-size: clamp(2.3rem, 5vw, 3.6rem); line-height: 1.12; letter-spacing: -.045em; font-weight: 720; margin-bottom: 1.35rem; text-wrap: balance; }
-  .article-subtitle { font-size: clamp(1.1rem, 2.5vw, 1.35rem); line-height: 1.55; color: #aaaab1; margin-bottom: 2rem; }
-  .article-author { display: flex; align-items: center; gap: .8rem; margin-bottom: 2.5rem; }
-  .article-author > a { flex-shrink: 0; }
-  .article-author > div, .author-note > div { min-width: 0; }
-  .article-author img, .author-note img { border-radius: 50%; object-fit: cover; flex-shrink: 0; }
-  .author-name { font-size: .9rem; font-weight: 550; }
-  .article-author p { font-size: .78rem; margin: .2rem 0 0; line-height: 1.6; }
-  .article-author p span { padding: 0 .3rem; }
-  .article-cover { width: min(1000px, calc(100% - 48px)); margin: 0 auto 3.5rem; }
-  .article-cover img { width: 100%; height: auto; max-height: 640px; object-fit: contain; background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: 4px; }
-  figcaption { color: var(--text-secondary); font-size: .75rem; text-align: center; margin-top: .85rem; }
-  .article-body { width: min(var(--reading-width), calc(100% - 48px)); margin: 0 auto; font-family: var(--font-sans); font-size: 1.1rem; line-height: 1.85; letter-spacing: -.008em; }
-  .article-body p { color: #d3d3d7; margin-bottom: 1.6rem; }
-  .article-body h2 { font-family: var(--font-sans); font-size: 1.65rem; line-height: 1.3; letter-spacing: -.03em; margin: 3rem 0 1.2rem; text-wrap: pretty; }
-  .article-end { text-align: center; margin: 2.8rem 0; color: var(--text-secondary); font-family: var(--font-sans); letter-spacing: .8rem; }
-  .article-resources { font-family: var(--font-sans); font-size: .95rem; }
-  .article-resources h2 { font-size: 1.15rem; }
-  .article-resources ul { list-style: none; padding: 0; }
-  .article-resources li { margin: .5rem 0; }
-  .article-resources a, .author-note a { color: var(--accent-primary); }
-  .article-topics ul { list-style: none; display: flex; flex-wrap: wrap; gap: .5rem; padding: 0; margin: 2.5rem 0; }
-  .article-topics li { font: .75rem var(--font-sans); background: var(--bg-surface-hover); padding: .55rem .8rem; border-radius: 100px; color: #b7b7be; }
-  .author-note { border-top: 1px solid var(--border-subtle); padding: 2rem 0; display: flex; align-items: flex-start; gap: 1rem; font: .88rem/1.65 var(--font-sans); }
-  .author-note p { color: var(--text-secondary); margin-bottom: .5rem; }
-  .author-note .author-note-name { color: var(--text-primary); font-size: 1rem; font-weight: 600; }
+  .journal-page { --reading-width: 690px; --article-muted: #aaaab1; overflow: visible; padding: 4rem 0 2rem; }
+  .article-header, .reading-copy, .article-footer { width: min(var(--reading-width), calc(100% - 40px)); margin-inline: auto; }
+  .article-header { border-bottom: 1px solid var(--border-subtle); margin-bottom: 2.25rem; padding-bottom: 1.5rem; }
+  .article-back { display: inline-block; margin-bottom: 2.5rem; color: var(--article-muted); font-size: .875rem; }
+  .article-kicker { color: var(--accent-primary); font-size: .875rem; font-weight: 600; margin-bottom: .8rem; }
+  h1 { font-size: clamp(2.25rem, 5.2vw, 3.65rem); line-height: 1.06; letter-spacing: -.047em; font-weight: 730; margin-bottom: 1rem; text-wrap: pretty; }
+  .article-subtitle { font-size: clamp(1.1rem, 2.5vw, 1.3rem); line-height: 1.5; color: var(--article-muted); margin-bottom: 1.5rem; }
+  .article-author { display: flex; align-items: center; gap: .7rem; }
+  .article-author img { border-radius: 50%; object-fit: cover; flex-shrink: 0; }
+  .author-name { font-size: .9rem; font-weight: 600; }
+  .article-author p { color: var(--article-muted); font-size: .8rem; line-height: 1.5; margin: 0; }
+  .article-author p span { padding-inline: .25rem; }
+  .reading-copy { font: clamp(1.125rem, .99rem + .35vw, 1.25rem)/1.72 var(--font-sans); }
+  .reading-copy p { color: #e2e2e6; margin: 0 0 1.15em; overflow-wrap: break-word; }
+  .article-opening p:first-child { color: var(--text-primary); }
+  .article-cover { width: min(820px, calc(100% - 40px)); margin: 2rem auto 2.75rem; }
+  .article-cover img { width: 100%; height: auto; max-height: 530px; object-fit: contain; background: var(--bg-surface); border-radius: 6px; }
+  .article-stats { width: min(var(--reading-width), calc(100% - 40px)); display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: 1rem; margin: 0 auto 2rem; padding: 1rem 0; border-block: 1px solid var(--border-subtle); }
+  .article-stats div { display: flex; flex-direction: column; gap: .15rem; }
+  .article-stats dt { color: var(--article-muted); font-size: .8rem; line-height: 1.4; }
+  .article-stats dd { order: -1; margin: 0; font-size: 1.35rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+  figcaption { color: var(--article-muted); font: .82rem/1.5 var(--font-sans); margin-top: .7rem; }
+  .project-video { margin: 1rem 0 2rem; }
+  .article-body section + section { margin-top: 2.5rem; }
+  .article-body h2 { font: 680 clamp(1.375rem, 1.1rem + .65vw, 1.7rem)/1.2 var(--font-sans); letter-spacing: -.026em; margin-bottom: .8rem; text-wrap: pretty; }
+  .article-footer { border-top: 1px solid var(--border-subtle); margin-top: 2.75rem; padding-top: 1.5rem; }
+  .article-footer ul { list-style: none; display: flex; flex-wrap: wrap; gap: .5rem 1.2rem; padding: 0; margin: 0; }
+  .article-resources h2 { font-size: 1rem; margin-bottom: .45rem; }
+  .article-resources a { color: var(--accent-primary); font-size: .9rem; text-decoration: underline; text-underline-offset: .2em; }
+  .article-resources + .article-topics { margin-top: 1.3rem; }
+  .article-topics li { font-size: .8rem; color: var(--article-muted); }
   .more-stories, .journal-footer { width: min(1000px, calc(100% - 48px)); margin: 4rem auto 0; border-top: 1px solid var(--border-subtle); padding-top: 2rem; }
   .more-stories > h2 { font-size: 1.3rem; letter-spacing: -.02em; margin-bottom: 1.5rem; }
   .more-stories > div { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.8rem; }
@@ -102,5 +129,5 @@ const structuredData = [{
   .journal-footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 1rem; color: var(--text-secondary); font-size: .78rem; }
   .journal-page a:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 4px; }
   .journal-page a:hover { color: var(--accent-primary); }
-  @media (max-width: 600px) { .journal-page { padding-top: 2.5rem; } .article-back { margin-bottom: 2rem; } .article-body { font-size: 1.1rem; line-height: 1.8; } .article-body h2 { font-size: 1.4rem; } .article-cover { width: 100%; margin-bottom: 2.5rem; } .article-cover img { border-radius: 0; } .more-stories > div { grid-template-columns: 1fr; gap: 2rem; } .story-card img { height: 200px; } }
+  @media (max-width: 600px) { .journal-page { padding-top: 2rem; } .article-back { margin-bottom: 1.65rem; } .article-header { margin-bottom: 1.5rem; } .article-cover { margin-block: 1.5rem 2rem; } .more-stories > div { grid-template-columns: 1fr; gap: 2rem; } .story-card img { height: 200px; } }
 </style>

@@ -1,0 +1,32 @@
+---
+interface Props { text: string }
+const { text } = Astro.props;
+const formatting = /\*\*([^*]+)\*\*|`([^`]+)`|\[([^\]]+)\]\((https:\/\/[^\s)]+|\/(?![\/\\])[^\s)]*)\)/g;
+const parts: { text: string; kind?: "bold" | "code" | "link"; href?: string }[] = [];
+let offset = 0;
+
+for (const match of text.matchAll(formatting)) {
+  const [markup, bold, code, label, href] = match;
+  parts.push({ text: text.slice(offset, match.index) });
+  if (href) parts.push({ kind: "link", text: label, href });
+  else if (code) parts.push({ kind: "code", text: code });
+  else parts.push({ kind: "bold", text: bold });
+  offset = match.index + markup.length;
+}
+parts.push({ text: text.slice(offset) });
+---
+{parts.map((part) => {
+  switch (part.kind) {
+    case "bold": return <strong>{part.text}</strong>;
+    case "code": return <code>{part.text}</code>;
+    case "link": return <a href={part.href} {...(part.href?.startsWith("https://") ? { target: "_blank", rel: "noopener" } : {})}>{part.text}</a>;
+    default: return part.text;
+  }
+})}
+
+<style>
+  strong { font-weight: 700; color: var(--text-primary); }
+  code { border-radius: .25em; background: var(--bg-surface-hover); padding: .12em .28em; font: .82em var(--font-mono); }
+  a { color: #65b2ff; text-decoration: underline; text-underline-offset: .2em; }
+  a:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 3px; }
+</style>
