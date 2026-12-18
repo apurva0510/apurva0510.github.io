@@ -34,12 +34,7 @@ export const caseStudies: Record<string, CaseStudy> = {
     "subtitle": "Hierarchical characters, keyframe tweening, an Observer-driven timeline, and two C++ snow machines sharing a 30-second scene.",
     "opening": [
       "In Yellow Snow Surprise, Harold reaches for a switch, a machine starts turning, and a snowblower sends snow across the scene while Sparty reacts nearby. Everything on screen runs inside a C++17 and wxWidgets desktop animation studio built across two stages of CSE 335: first building the scene editor and keyframe timeline from scratch, then plugging an independent mechanical-simulation library into it.",
-      "The interesting engineering challenge was getting both halves to work together cleanly. Characters had to drag, rotate, and interpolate smoothly on a timeline, while two mechanical machines ran inside the same scene without the animation editor needing to know anything about motors, belts, or snow particles."
-    ],
-    stats: [
-      { label: "Frame rate", value: "30 fps" },
-      { label: "Final keyframe times", value: "40" },
-      { label: "Passing tests", value: "50" }
+      "When I dragged the playhead back, Harold had to return to his earlier pose and the snow he’d just released had to disappear. The editor already knew how to reset a character’s pose. I had to give the machines a way to rewind too."
     ],
     "chapters": [
       {
@@ -99,13 +94,8 @@ export const caseStudies: Record<string, CaseStudy> = {
     "headline": "Teaching a TurtleBot when to steer and when to stop",
     "subtitle": "Green tape, a cardboard box, a 250 × 250 px camera, and the ROS replay that turned a mysterious stop into a 2.5 cm experiment.",
     "opening": [
-      "At `0:25` in the replay below, the robot knows exactly where to steer. The tape mask is crisp, the pursuit point sits ahead of it, and the arc shows the turn it could take. Its commanded speed is still zero. A cardboard box is sitting in the lane, and the LiDAR corridor is doing its job.",
-      "Later in practice, the robot stopped even with the box gone and a green stripe still visible in the frame. I built the system solo for Michigan State's autonomous vehicles course (CSE 434). Finding out why that second stop happened meant inspecting every link between raw pixels, odometry, and the supervisor's final velocity gate."
-    ],
-    stats: [
-      { label: "Camera preview", value: "250 × 250 px" },
-      { label: "Nominal lookahead", value: "0.75 m" },
-      { label: "Practice runs", value: "44.25 s / 46.25 s" }
+      "At `0:25` in the replay, a curved line shows where the TurtleBot wants to turn. Its speed is zero because there’s a cardboard box in the lane. You can see the box in the camera view and the return it leaves in the LiDAR panel.",
+      "In another practice run, I lifted the box and the robot started moving, then stopped again. It could still see one strip of green tape. I built the system for Michigan State’s autonomous vehicles course, and that second stop sent me back through the recording to find where it had lost its steering target."
     ],
     "video": {
       "youtubeId": "2jC70K2XuBc",
@@ -133,7 +123,7 @@ export const caseStudies: Record<string, CaseStudy> = {
         "title": "What one stripe and a cropped sign can tell you",
         "blocks": [
           "Through a narrow `250 × 250` RGB preview, a `yolo11n-seg` model (trained for 50 epochs on 276 training frames to **0.841** box mAP50 and **0.621** mask mAP50) segments green tape pixels, falling back to `416 px` at `0.30` confidence if `320 × 320` at `0.50` returns an empty mask. Using the calibrated camera model and pose at the image timestamp, each pixel becomes a ray intersected with the ground plane in meters.",
-          "At a bend, one tape boundary slips out of view. To keep steering, the tracker stores recent floor points in the **odometry frame** and transforms them back into the robot's current base frame as it turns. Matching the visible stripe against expected history tells us whether we are looking at the left or right boundary, so offsetting **0.35 m** inward recovers a center steering target.",
+          "The tracker normally looks for a steering target about **0.75 m** ahead. At a bend, one tape boundary can slip out of view. I kept recent floor points in the odometry frame and transformed them back into the robot’s current frame as it turned. That let the tracker identify the remaining stripe and move **0.35 m** inward to recover a center target.",
           {
             kind: "code",
             caption: "Pure-pursuit curvature from the selected ground target (x, y) in the robot base frame.",
@@ -288,8 +278,7 @@ export const caseStudies: Record<string, CaseStudy> = {
     ],
     stats: [
       { label: "Players per room", value: "2 to 6" },
-      { label: "Flight timer", value: "3 min" },
-      { label: "Server sync rate", value: "~900 ms" }
+      { label: "Flight timer", value: "3 min" }
     ],
     "chapters": [
       {
@@ -345,11 +334,6 @@ export const caseStudies: Record<string, CaseStudy> = {
     "opening": [
       "Sparty’s Boots takes inspiration from Rocky’s Boots and gives the logic-circuit game a Michigan State theme. Products move down a conveyor, and the player builds a circuit to decide which ones Sparty should kick. A sensor can report a product’s properties, a beam detects its presence, and logic gates turn those signals into an action. Getting the right answer means getting the timing right, too.",
       "Our five-person team built it for CSE 335 using C++17 and wxWidgets. Over six sprints, I worked on the drawing and coordinate system, interactive wiring, SR and D flip-flops, and editing tools. I also helped plan tasks, coordinate changes to shared code, and review teammates’ work."
-    ],
-    stats: [
-      { label: "Playable levels", value: "8" },
-      { label: "Team sprints", value: "6" },
-      { label: "Passing tests", value: "88" }
     ],
     "chapters": [
       {
@@ -423,9 +407,7 @@ export const caseStudies: Record<string, CaseStudy> = {
     ],
     stats: [
       { label: "Companies tracked", value: "53" },
-      { label: "PostgreSQL tables", value: "33" },
-      { label: "Data sources", value: "6" },
-      { label: "Passing tests", value: "589" }
+      { label: "Data sources", value: "6" }
     ],
     "chapters": [
       {
@@ -518,11 +500,6 @@ export const caseStudies: Record<string, CaseStudy> = {
       "One early rule in our signup form looked obvious: ask for a school email and verify that it ends in `.edu`. That works right up until a real student from Toronto, Waterloo, or an international high school tries to register. Replacing that check with **3,543** verified school domains from Hipo and MLH (plus explicit exceptions) got me thinking about how many hidden assumptions sat between a student and event day.",
       "As Co-Director across Tech, Marketing, and Logistics, I led product direction and engineered the [SpartaHack platform](https://spartahack.com) on Next.js 16 and Convex with AI-assisted implementation. The core challenge was tracing one participant's journey end to end while keeping the backend reliable when applications, announcements, and event-day check-in all hit at once."
     ],
-    stats: [
-      { label: "Verified school domains", value: "3,543" },
-      { label: "Automated tests", value: "747" },
-      { label: "Core discoveries", value: "12" }
-    ],
     "chapters": [
       {
         "title": "Follow one application from draft to QR badge",
@@ -583,11 +560,6 @@ export const caseStudies: Record<string, CaseStudy> = {
     "opening": [
       "An early ISA meeting exposed a flaw in the portal I was building. To decide whether a missed meeting should put an affiliate organization's funding on hold, the software first needed to know which affiliates had been expected to attend. Recording who showed up only answered half the question.",
       "As ISA's Director of Technical Affairs, I led and built [msuisa.org](https://msuisa.org) on Next.js and Supabase PostgreSQL. Students see a fast public site to discover and register for events without creating an account, while ISA staff and affiliate representatives work inside an invite-only portal handling meetings, collaborations, funding, and check-in."
-    ],
-    stats: [
-      { label: "Application tests", value: "443" },
-      { label: "Database test suites", value: "25" },
-      { label: "Browser auth checks", value: "41" }
     ],
     "chapters": [
       {
@@ -659,11 +631,6 @@ export const caseStudies: Record<string, CaseStudy> = {
       "Fertilizer overuse wastes money and hurts surrounding ecosystems, yet smaller or first-time farmers rarely have quick tools to sanity-check nitrogen or yield tradeoffs. At MHacks 2024, our team had **24 hours** to take soil and crop datasets out of static notebooks and put an interactive prediction tool in front of judges.",
       "I worked on the machine learning integration and Streamlit frontend, wiring saved `scikit-learn` models straight into a live app that won **Best Sustainability Track**."
     ],
-    stats: [
-      { label: "Build sprint", value: "24 hrs" },
-      { label: "Random Forest models", value: "2" },
-      { label: "MHacks 2024", value: "Track Winner" }
-    ],
     "chapters": [
       {
         "title": "Keep Python close to the page",
@@ -703,11 +670,6 @@ export const caseStudies: Record<string, CaseStudy> = {
     "opening": [
       "Micro Foods Market started as a CSE 380 backend assignment with no frontend to hide behind. The entire product lived inside HTTP requests, response contracts, and whichever service owned which piece of state.",
       "I built **five Flask microservices** connected through Docker Compose: `user`, `products`, `search`, `orders`, and `logs`. Tracing a single customer action from start to finish made distributed boundaries concrete in a way a monolith never did."
-    ],
-    stats: [
-      { label: "Flask services", value: "5" },
-      { label: "SQLite stores", value: "3" },
-      { label: "Orchestration", value: "Docker Compose" }
     ],
     "chapters": [
       {

@@ -50,15 +50,15 @@ const structuredData = [{
       <div class="reading-copy article-opening">
         {study.opening.map((paragraph) => <p><ArticleInline text={paragraph} /></p>)}
       </div>
-      {project.image && <figure class="article-cover">
-        <Image src={project.image} alt={project.imageAlt ?? `${project.title} project preview`} width={1200} height={750} loading="eager" decoding="async" />
-        {project.imageCaption && <figcaption>{project.imageCaption}</figcaption>}
-      </figure>}
       {study.stats?.length && (
         <dl class="article-stats" aria-label="Project at a glance">
           {study.stats.map(({ label, value }) => <div><dt>{label}</dt><dd>{value}</dd></div>)}
         </dl>
       )}
+      {project.image && <figure class="article-cover">
+        <Image src={project.image} alt={project.imageAlt ?? `${project.title} project preview`} width={1200} height={750} loading="eager" decoding="async" />
+        {project.imageCaption && <figcaption>{project.imageCaption}</figcaption>}
+      </figure>}
       <div class="reading-copy article-body">
         {study.video && <section aria-labelledby="project-video-title">
           <h2 id="project-video-title">{study.video.title}</h2>
