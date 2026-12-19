@@ -88,6 +88,82 @@ export const caseStudies: Record<string, CaseStudy> = {
       }
     ]
   },
+  "medical-image-classification": {
+    "projectDate": "2026-12-18",
+    "published": "2026-12-17",
+    "headline": "Rebuilding a medical image classifier after a 12-hour timeout",
+    "subtitle": "Four routed CNNs finished in 1h 42m on Kaggle and scored 78.31% on the public leaderboard, edging out our ten-model ensemble’s 78.18%.",
+    "opening": [
+      "Our Michigan State CSE 404 team had to predict one of 14 coded labels for each `28 × 28` medical image. The dataset combined chest X-rays, retinal scans, and microscopy images: **320,464** training images, **68,666** validation images, and **68,685** unlabeled test images.",
+      "Our ten-model ensemble scored **78.18%** on Kaggle’s public leaderboard, but one training attempt hit Kaggle’s **12-hour timeout**. I wanted a pipeline I could train end to end in an afternoon and still match or beat that score."
+    ],
+    stats: [
+      { label: "Training images", value: "320,464" },
+      { label: "Kaggle runtime", value: "1h 42m" },
+      { label: "Kaggle public score", value: "78.31%" }
+    ],
+    "chapters": [
+      {
+        "title": "What the flat CNN taught me",
+        "blocks": [
+          "I started with one CNN predicting all 14 labels. Class weighting improved recall for some rare classes, but overall validation accuracy fell from **70.92%** to **70.20%** in the five-epoch comparison. Residual models using SiLU, ReLU, and Leaky ReLU all scored higher than the original reference, with ReLU leading at **72.81%**.",
+          "Holding the training budget at ten epochs and adding one-pixel translations lifted accuracy from **73.34%** to **73.97%**, which meant 436 more correct predictions, and that tuned flat residual baseline finished at **74.43%** overall. Yet two chest labels still accounted for roughly 5,300 errors. Inspecting the confusion matrix showed which mistakes persisted even as the headline score rose."
+        ]
+      },
+      {
+        "title": "Why route by image source",
+        "blocks": [
+          "Chest, retinal, and microscopy images look completely different. If a router could reliably identify the image source first, each specialist could focus on a smaller label space with its own resolution and augmentations. The risk is that a routing mistake rules out the true label before the specialist ever sees the image.",
+          {
+            kind: "flow",
+            caption: "Routed hierarchy: identify the imaging modality first, then specialize",
+            steps: [
+              { title: "Source router", detail: "Custom residual CNN classifies chest vs. retinal vs. microscopy (99.99% val)." },
+              { title: "Chest specialist", detail: "Native 28 × 28 residual CNN with fixed orientation." },
+              { title: "Retinal & microscopy", detail: "ImageNet-initialized ResNet-18 specialists at 112 × 112 with multi-view TTA." }
+            ]
+          },
+          "I tested a shared CNN with per-source heads (**73.71%**), a flat model paired with a chest specialist (**74.21%**), and a routed four-model hierarchy built purely from `28 × 28` residual CNNs without pretrained ResNet initialization (**75.36%**). Those runs proved the routed design was worth scaling."
+        ]
+      },
+      {
+        "title": "What the team ensemble cost to run",
+        "blocks": [
+          "Our ten-model team ensemble combined my residual CNN hierarchy, a teammate's ResNet and ConvNeXt models, and two Swin-Small specialists, blending probabilities per source across transformed views to reach **78.18%**.",
+          "Training the two Swin-Small specialists used `224 × 224` inputs. A batch size of 64 ran out of memory on my Mac; a batch of 8 fit, but timing those batches projected roughly **23 hours** of compute just for those two specialists. That estimate gave me a concrete reason to engineer a lighter pipeline."
+        ]
+      },
+      {
+        "title": "Where I kept the extra capacity",
+        "blocks": [
+          "I kept my custom residual CNN router and native-resolution chest CNN, and fine-tuned separate ImageNet-initialized **ResNet-18** models at `112 × 112` for retinal and microscopy images after a `64 × 64` pilot lifted the routed pipeline to **76.63%**.",
+          "A `112 × 112` grid uses one-quarter as many pixels per view as `224 × 224`, giving the pretrained backbone room to resolve fine texture without melting local memory. To stop each epoch from reopening hundreds of thousands of PNGs, I decoded training images once into an ~873 MiB original `28 × 28` cache and resized batches on the GPU.",
+          "At inference, chest orientation stays fixed, retinal predictions average 2 views, and microscopy averages 8 orientations. The self-contained notebook trains the router for 5 epochs, chest and retinal specialists for 10 each, and microscopy for 12 before validating end to end."
+        ]
+      },
+      {
+        "title": "Results and what I learned",
+        "blocks": [
+          {
+            kind: "table",
+            caption: "Public Kaggle leaderboard scores for four submitted configurations.",
+            columns: ["Architecture", "Accuracy"],
+            rows: [
+              ["Flat residual CNN", "74.43%"],
+              ["Four-model 28 × 28 CNN hierarchy (from scratch)", "75.36%"],
+              ["Ten-model team ensemble", "78.18%"],
+              ["Four-model ResNet hierarchy", "**78.31%**"]
+            ]
+          },
+          "The four-model notebook finished end to end on Kaggle in **1h 42m**, exported predictions for all 68,685 test images, and scored **78.31%** on the public leaderboard. That beat our ensemble’s **78.18%** and gave me a pipeline I could afford to rerun.",
+          {
+            kind: "callout",
+            text: "On local validation, the router made only 4 source errors (99.99% accuracy), while per-source accuracy was 69.34% for chest, 93.77% for retinal, and 75.37% for microscopy. Separating routing errors from specialist bottlenecks showed where the next experiment actually had leverage."
+          }
+        ]
+      }
+    ]
+  },
   "traffic-aware-turtlebot": {
     "projectDate": "2026-12-16",
     "published": "2026-12-17",

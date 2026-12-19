@@ -245,6 +245,29 @@ export const projects: Project[] = [
     links: [{ label: "Website", href: "https://msuisa.org" }]
   },
   {
+    number: "04",
+    slug: "medical-image-classification",
+    title: "Medical Image Classification",
+    image: "/images/projects/medical-image-classification.webp",
+    imageAlt: "Sample 28 by 28 training images grouped into Chest X-ray, Retinal scans, and Microscopy rows.",
+    imageCaption: "Sample 28 × 28 training images across the three routed sources: chest X-rays, retinal scans, and microscopy.",
+    summary:
+      "A routed four-model PyTorch hierarchy combining a custom residual CNN router, native 28 × 28 chest CNN, and 112 × 112 ResNet-18 specialists across 320,464 training images.",
+    tags: [
+      "Python",
+      "PyTorch",
+      "ResNet-18",
+      "CNN",
+      "Computer Vision"
+    ],
+    problem:
+      "Classify 320,464 training images across chest X-rays, retinal scans, and microscopy into 14 coded labels at 28 × 28 resolution, where our 10-model team ensemble projected ~23 hours on a Mac for Swin-Small specialists alone.",
+    approach:
+      "Built a four-model routed hierarchy: a custom residual CNN source router and native 28 × 28 chest CNN paired with ImageNet-initialized ResNet-18 retinal and microscopy specialists at 112 × 112, caching decoded PNGs once and resizing on GPU.",
+    result:
+      "Reached 78.31% accuracy in a 1h 42m end-to-end run, edging out our ten-model team ensemble's 78.18% score with 4 source-routing errors."
+  },
+  {
     number: "05",
     slug: "traffic-aware-turtlebot",
     title: "Traffic-Aware TurtleBot",
