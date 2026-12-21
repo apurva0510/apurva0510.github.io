@@ -92,15 +92,14 @@ export const caseStudies: Record<string, CaseStudy> = {
     "projectDate": "2026-12-18",
     "published": "2026-12-17",
     "headline": "Rebuilding a medical image classifier after a 12-hour timeout",
-    "subtitle": "Four routed CNNs finished in 1h 42m on Kaggle and scored 78.31% on the public leaderboard, edging out our ten-model ensemble’s 78.18%.",
+    "subtitle": "Four routed CNNs finished in 1h 44m on Kaggle and scored 78.31%, putting our team third out of 18 on the public leaderboard.",
     "opening": [
       "Our Michigan State CSE 404 team had to predict one of 14 coded labels for each `28 × 28` medical image. The dataset combined chest X-rays, retinal scans, and microscopy images: **320,464** training images, **68,666** validation images, and **68,685** unlabeled test images.",
       "Our ten-model ensemble scored **78.18%** on Kaggle’s public leaderboard, but one training attempt hit Kaggle’s **12-hour timeout**. I wanted a pipeline I could train end to end in an afternoon and still match or beat that score."
     ],
     stats: [
-      { label: "Training images", value: "320,464" },
-      { label: "Kaggle runtime", value: "1h 42m" },
-      { label: "Kaggle public score", value: "78.31%" }
+      { label: "Kaggle runtime", value: "1h 44m" },
+      { label: "Final public leaderboard rank", value: "3rd of 18" }
     ],
     "chapters": [
       {
@@ -137,7 +136,7 @@ export const caseStudies: Record<string, CaseStudy> = {
         "title": "Where I kept the extra capacity",
         "blocks": [
           "I kept my custom residual CNN router and native-resolution chest CNN, and fine-tuned separate ImageNet-initialized **ResNet-18** models at `112 × 112` for retinal and microscopy images after a `64 × 64` pilot lifted the routed pipeline to **76.63%**.",
-          "A `112 × 112` grid uses one-quarter as many pixels per view as `224 × 224`, giving the pretrained backbone room to resolve fine texture without melting local memory. To stop each epoch from reopening hundreds of thousands of PNGs, I decoded training images once into an ~873 MiB original `28 × 28` cache and resized batches on the GPU.",
+          "At `112 × 112`, each view uses a quarter as many pixels as a `224 × 224` view. I kept the original `28 × 28` pixels in memory and resized each batch on the GPU. Loading the training and validation images up front took about **67 minutes** on Kaggle. Reusing them still paid off: the final notebook finished **35 minutes sooner** than my original four-model CNN hierarchy, about **25% less time** end to end.",
           "At inference, chest orientation stays fixed, retinal predictions average 2 views, and microscopy averages 8 orientations. The self-contained notebook trains the router for 5 epochs, chest and retinal specialists for 10 each, and microscopy for 12 before validating end to end."
         ]
       },
@@ -155,7 +154,8 @@ export const caseStudies: Record<string, CaseStudy> = {
               ["Four-model ResNet hierarchy", "**78.31%**"]
             ]
           },
-          "The four-model notebook finished end to end on Kaggle in **1h 42m**, exported predictions for all 68,685 test images, and scored **78.31%** on the public leaderboard. That beat our ensemble’s **78.18%** and gave me a pipeline I could afford to rerun.",
+          "The four-model notebook finished end to end on Kaggle in **1h 44m 26.5s** and exported predictions for all 68,685 test images. Its **78.31%** public score edged out our ensemble’s **78.18%** and placed our team **third out of 18** at the deadline.",
+          "Microscopy accounted for about **85% of the net validation gain** over the original hierarchy on Kaggle. The chest model actually got 39 fewer images right. Seeing that split told me where the upgrade had helped and where the next experiment belonged.",
           {
             kind: "callout",
             text: "On local validation, the router made only 4 source errors (99.99% accuracy), while per-source accuracy was 69.34% for chest, 93.77% for retinal, and 75.37% for microscopy. Separating routing errors from specialist bottlenecks showed where the next experiment actually had leverage."

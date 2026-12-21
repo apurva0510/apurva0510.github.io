@@ -265,7 +265,7 @@ export const projects: Project[] = [
     approach:
       "Built a four-model routed hierarchy: a custom residual CNN source router and native 28 × 28 chest CNN paired with ImageNet-initialized ResNet-18 retinal and microscopy specialists at 112 × 112, caching decoded PNGs once and resizing on GPU.",
     result:
-      "Reached 78.31% accuracy in a 1h 42m end-to-end run, edging out our ten-model team ensemble's 78.18% score with 4 source-routing errors."
+      "Placed third out of 18 teams on Kaggle’s final public leaderboard with 78.31% accuracy after a 1h 44m run, ahead of our ten-model ensemble’s 78.18%."
   },
   {
     number: "05",
